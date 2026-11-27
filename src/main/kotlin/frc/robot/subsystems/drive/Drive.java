@@ -201,11 +201,11 @@ public class Drive implements Mechanism {
     }
 
     private final TuneablePIDController xController =
-            new TuneablePIDController("xController", 10.0, 0, 0);
+            new TuneablePIDController("xController", 8.0, 0, 0);
     private final TuneablePIDController yController =
-            new TuneablePIDController("yController", 10.0, 0, 0);
+            new TuneablePIDController("yController", 8.0, 0, 0);
     private final TuneablePIDController headingController =
-            new TuneablePIDController("headingController", 7.5, 0, 0);
+            new TuneablePIDController("headingController", 8.0, 0, 0);
 
     /** Drives toward a Choreo trajectory sample, using its velocity as feedforward. */
     public void followTrajectory(SwerveSample sample) {
