@@ -1,16 +1,14 @@
 package frc.robot.lib.autopilot.sim
 
-import choreo.trajectory.SwerveSample
 import frc.robot.LOOP_TIME as DT
 import frc.robot.field.FIELD_OBSTACLES
 import frc.robot.lib.FlippingUtil
 import frc.robot.lib.autopilot.APConstraints
+import frc.robot.lib.autopilot.APFinalStretch
 import frc.robot.lib.autopilot.APPotentialField
 import frc.robot.lib.autopilot.APProfile
 import frc.robot.lib.autopilot.APTarget
 import frc.robot.lib.autopilot.Autopilot
-import frc.robot.lib.autopilot.nextSample
-import frc.robot.lib.autopilot.swerveSample
 import frc.robot.lib.extensions.Vector2d
 import frc.robot.lib.extensions.clampNorm
 import frc.robot.lib.extensions.cm
@@ -19,6 +17,7 @@ import frc.robot.lib.extensions.get
 import frc.robot.lib.extensions.m
 import frc.robot.lib.extensions.mps
 import java.io.File
+import org.wpilib.math.controller.PIDController
 import org.wpilib.math.geometry.Pose2d
 import org.wpilib.math.geometry.Rotation2d
 import org.wpilib.math.geometry.Translation2d
@@ -35,7 +34,7 @@ private const val ROBOT_RADIUS = 0.45
 
 private const val RELEASE_RADIUS = 0.75
 private const val FINAL_STRETCH_RADIUS = 0.15
-private const val TRAJECTORY_KP = 10.0 // Drive x/yController
+private const val TRANSLATION_KP = 10.0
 
 val FIELD =
     APPotentialField(
@@ -81,7 +80,13 @@ fun simulate(scenario: Scenario, timeout: Double = 12.0): SimResult {
     val autopilot = Autopilot(PROFILE, FIELD.takeIf { scenario.useField })
     var pose = scenario.start
     var velocity = Vector2d.ZERO
-    var finalStretch: SwerveSample? = null
+    val finalStretch =
+        APFinalStretch(
+            autopilot,
+            FINAL_STRETCH_RADIUS.m,
+            PIDController(TRANSLATION_KP, 0.0, 0.0),
+            PIDController(TRANSLATION_KP, 0.0, 0.0),
+        )
     val samples = mutableListOf<Sample>()
     for (i in 0..(timeout / DT).toInt()) {
         val driver = scenario.driver(i * DT)
@@ -94,21 +99,13 @@ fun simulate(scenario: Scenario, timeout: Double = 12.0): SimResult {
         if (autopilot.atTarget(pose, scenario.target)) {
             return SimResult(scenario, samples, true)
         }
-        val distance =
-            pose.translation.getDistance(scenario.target.reference.translation)
-        if (finalStretch == null && distance < FINAL_STRETCH_RADIUS) {
-            finalStretch = swerveSample(pose, velocity)
-        }
-        finalStretch = finalStretch?.let {
-            autopilot.nextSample(it, scenario.target)
-        }
-        // Models Drive.followTrajectory: sample velocity plus P on the position
-        // error.
         val command =
-            finalStretch?.let {
-                Vector2d(it.vx, it.vy) +
-                    (it.pose.translation - pose.translation) * TRAJECTORY_KP
-            } ?: Vector2d(result.vx[mps], result.vy[mps])
+            finalStretch.calculate(
+                pose.translation,
+                velocity,
+                scenario.target,
+                Vector2d(result.vx[mps], result.vy[mps]),
+            )
         velocity =
             (velocity + (command - velocity).clampNorm(MAX_ACCEL * DT))
                 .clampNorm(MAX_SPEED)
