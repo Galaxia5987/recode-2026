@@ -4,7 +4,6 @@ import frc.robot.drive
 import frc.robot.field.FIELD_OBSTACLES
 import frc.robot.lib.TuneablePIDController
 import frc.robot.lib.autopilot.APConstraints
-import frc.robot.lib.autopilot.APFinalStretch
 import frc.robot.lib.autopilot.APPotentialField
 import frc.robot.lib.autopilot.APProfile
 import frc.robot.lib.autopilot.APTarget
@@ -15,6 +14,7 @@ import frc.robot.lib.extensions.Vector2d
 import frc.robot.lib.extensions.cm
 import frc.robot.lib.extensions.deg
 import frc.robot.lib.extensions.get
+import frc.robot.lib.extensions.m
 import frc.robot.lib.extensions.mps
 import frc.robot.lib.extensions.rad
 import frc.robot.lib.extensions.radians
@@ -56,8 +56,7 @@ private val xController =
     TuneablePIDController("alignXController", 10.0, 0.0, 0.0)
 private val yController =
     TuneablePIDController("alignYController", 10.0, 0.0, 0.0)
-private val finalStretch =
-    APFinalStretch(autopilot, 15.cm, xController, yController)
+private val kFinalStretchRadius = 15.cm
 
 private val anglePIDController =
     TuneablePIDController("alignAnglePIDController", 8.0, 0.0, 0.5)
@@ -83,7 +82,6 @@ fun runToPose(
     setpointUnwrapper.reset()
     xController.update()
     yController.update()
-    finalStretch.reset()
 
     while (true) {
         val target = apTarget()
@@ -108,14 +106,18 @@ fun runToPose(
                 (abs(driver.omega) / drive.maxAngularSpeedRadPerSec)
                     .coerceAtMost(1.0),
             )
-        val fieldSpeeds = drive.fieldOrientedSpeeds
+        val goal = target.reference.translation
+        // Final stretch: PIDs for on-point alignment.
         val translation =
-            finalStretch.calculate(
-                drive.pose.translation,
-                Vector2d(fieldSpeeds.vx, fieldSpeeds.vy),
-                target,
-                Vector2d(result.vx[mps], result.vy[mps]),
+            if (
+                drive.pose.translation.getDistance(goal) <
+                    kFinalStretchRadius[m]
             )
+                Vector2d(
+                    xController.calculate(drive.pose.x, goal.x),
+                    yController.calculate(drive.pose.y, goal.y),
+                )
+            else Vector2d(result.vx[mps], result.vy[mps])
         val velocities =
             ChassisVelocities(translation.x, translation.y, omegaResult)
                 .toRobotRelative(drive.pose.rotation)

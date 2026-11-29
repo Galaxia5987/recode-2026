@@ -4,7 +4,6 @@ import frc.robot.LOOP_TIME as DT
 import frc.robot.field.FIELD_OBSTACLES
 import frc.robot.lib.FlippingUtil
 import frc.robot.lib.autopilot.APConstraints
-import frc.robot.lib.autopilot.APFinalStretch
 import frc.robot.lib.autopilot.APPotentialField
 import frc.robot.lib.autopilot.APProfile
 import frc.robot.lib.autopilot.APTarget
@@ -17,7 +16,6 @@ import frc.robot.lib.extensions.get
 import frc.robot.lib.extensions.m
 import frc.robot.lib.extensions.mps
 import java.io.File
-import org.wpilib.math.controller.PIDController
 import org.wpilib.math.geometry.Pose2d
 import org.wpilib.math.geometry.Rotation2d
 import org.wpilib.math.geometry.Translation2d
@@ -80,13 +78,6 @@ fun simulate(scenario: Scenario, timeout: Double = 12.0): SimResult {
     val autopilot = Autopilot(PROFILE, FIELD.takeIf { scenario.useField })
     var pose = scenario.start
     var velocity = Vector2d.ZERO
-    val finalStretch =
-        APFinalStretch(
-            autopilot,
-            FINAL_STRETCH_RADIUS.m,
-            PIDController(TRANSLATION_KP, 0.0, 0.0),
-            PIDController(TRANSLATION_KP, 0.0, 0.0),
-        )
     val samples = mutableListOf<Sample>()
     for (i in 0..(timeout / DT).toInt()) {
         val driver = scenario.driver(i * DT)
@@ -99,13 +90,11 @@ fun simulate(scenario: Scenario, timeout: Double = 12.0): SimResult {
         if (autopilot.atTarget(pose, scenario.target)) {
             return SimResult(scenario, samples, true)
         }
+        val error = scenario.target.reference.translation - pose.translation
+        // Final stretch: P on the position error, as runToPose does.
         val command =
-            finalStretch.calculate(
-                pose.translation,
-                velocity,
-                scenario.target,
-                Vector2d(result.vx[mps], result.vy[mps]),
-            )
+            if (error.norm < FINAL_STRETCH_RADIUS) error * TRANSLATION_KP
+            else Vector2d(result.vx[mps], result.vy[mps])
         velocity =
             (velocity + (command - velocity).clampNorm(MAX_ACCEL * DT))
                 .clampNorm(MAX_SPEED)
