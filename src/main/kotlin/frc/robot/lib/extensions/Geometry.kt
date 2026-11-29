@@ -115,10 +115,16 @@ fun Rectangle2d.flipIfNeeded(): Rectangle2d =
 
 fun Translation3d.toPose3d(): Pose3d = Pose3d(this, Rotation3d.ZERO)
 
-fun Translation2d.unit(): Translation2d = if (norm == 0.0) this else this / norm
+/** A free vector (velocity, direction, offset), as opposed to a position. */
+typealias Vector2d = Translation2d
 
-fun Translation2d.clampNorm(max: Double): Translation2d =
+fun Vector2d.unit(): Vector2d = if (norm == 0.0) this else this / norm
+
+fun Vector2d.clampNorm(max: Double): Vector2d =
     if (norm <= max) this else this * (max / norm)
+
+/** Consecutive pairs, including (last, first). */
+fun <T> List<T>.cyclicPairs(): List<Pair<T, T>> = zip(drop(1) + first())
 
 fun Translation2d.closestPointOnSegment(
     a: Translation2d,
@@ -132,9 +138,7 @@ fun Translation2d.closestPointOnSegment(
 
 /** Even-odd ray casting; [polygon] may be concave. */
 fun Translation2d.isInsidePolygon(polygon: List<Translation2d>): Boolean =
-    polygon.indices.count {
-        val a = polygon[it]
-        val b = polygon[(it + 1) % polygon.size]
+    polygon.cyclicPairs().count { (a, b) ->
         (a.y > y) != (b.y > y) &&
             x < a.x + (y - a.y) * (b.x - a.x) / (b.y - a.y)
     } % 2 == 1

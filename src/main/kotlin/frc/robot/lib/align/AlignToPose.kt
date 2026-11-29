@@ -10,6 +10,7 @@ import frc.robot.lib.autopilot.APTarget
 import frc.robot.lib.autopilot.Autopilot
 import frc.robot.lib.commands.UnnamedCommand
 import frc.robot.lib.commands.invoke
+import frc.robot.lib.extensions.Vector2d
 import frc.robot.lib.extensions.cm
 import frc.robot.lib.extensions.deg
 import frc.robot.lib.extensions.get
@@ -17,16 +18,15 @@ import frc.robot.lib.extensions.mps
 import frc.robot.lib.extensions.rad
 import frc.robot.lib.extensions.rad_ps
 import frc.robot.lib.extensions.radians
+import frc.robot.lib.math.AngleUnwrapper
 import frc.robot.subsystems.drive.TunerConstants
 import kotlin.math.PI
-import kotlin.math.atan2
-import kotlin.math.cos
-import kotlin.math.sin
+import kotlin.math.abs
 import org.littletonrobotics.junction.Logger
 import org.wpilib.math.geometry.Pose2d
 import org.wpilib.math.geometry.Rotation2d
-import org.wpilib.math.geometry.Translation2d
 import org.wpilib.math.kinematics.ChassisVelocities
+import org.wpilib.math.util.MathUtil
 import org.wpilib.units.measure.AngularVelocity
 import org.wpilib.units.measure.Distance
 import org.wpilib.units.measure.LinearVelocity
@@ -39,27 +39,7 @@ private val kConstraints =
     )
 
 // TODO: Measure robotRadius (center to bumper corner).
-private val kField = APPotentialField(FIELD_OBSTACLES, robotRadius = 0.45)
-
-class AngleUnwrapper {
-    private var last: Double? = null
-    private var accumulated = 0.0
-
-    fun reset() {
-        last = null
-    }
-
-    fun update(wrappedRad: Double): Double {
-        val prev = last
-        accumulated =
-            if (prev == null) wrappedRad
-            else accumulated + wrap(wrappedRad - prev)
-        last = wrappedRad
-        return accumulated
-    }
-
-    private fun wrap(a: Double) = atan2(sin(a), cos(a))
-}
+private val kField = APPotentialField(FIELD_OBSTACLES, robotRadius = 45.cm)
 
 private val setpointUnwrapper = AngleUnwrapper()
 
@@ -90,7 +70,7 @@ fun runToPose(
     entryAngle: Rotation2d? = null,
     endVelocity: LinearVelocity? = null,
     rotationRadius: Distance? = null,
-    driverVelocity: () -> Translation2d = { Translation2d.ZERO },
+    driverInput: () -> ChassisVelocities = { ChassisVelocities() },
 ): UnnamedCommand = drive {
     val apTarget = {
         APTarget(
@@ -107,13 +87,26 @@ fun runToPose(
 
     while (true) {
         val target = apTarget()
-        val driver = driverVelocity()
+        val driver = driverInput()
         val result =
-            autopilot.calculate(drive.pose, drive.chassisSpeeds, target, driver)
-        val omegaResult =
+            autopilot.calculate(
+                drive.pose,
+                drive.chassisSpeeds,
+                target,
+                Vector2d(driver.vx, driver.vy),
+            )
+        val headingOmega =
             anglePIDController.calculate(
                 drive.pose.rotation.radians,
                 result.targetAngle.radians,
+            )
+        // Same blend as translation: full stick is full manual rotation.
+        val omegaResult =
+            MathUtil.lerp(
+                headingOmega,
+                driver.omega,
+                (abs(driver.omega) / drive.maxAngularSpeedRadPerSec)
+                    .coerceAtMost(1.0),
             )
         val velocities =
             result
@@ -128,11 +121,7 @@ fun runToPose(
         Logger.recordOutput("Alignment/measuredAngle", measured)
         Logger.recordOutput("Alignment/repulsive", result.repulsive)
         drive.runVelocity(velocities)
-        if (
-            driver == Translation2d.ZERO &&
-                autopilot.atTarget(drive.pose, target)
-        )
-            break
+        if (autopilot.atTarget(drive.pose, target)) break
         yield()
     }
     drive.stop()
@@ -143,12 +132,12 @@ fun runToPose(
     entryAngle: Rotation2d? = null,
     endVelocity: LinearVelocity? = null,
     rotationRadius: Distance? = null,
-    driverVelocity: () -> Translation2d = { Translation2d.ZERO },
+    driverInput: () -> ChassisVelocities = { ChassisVelocities() },
 ): UnnamedCommand =
     runToPose(
         { target },
         entryAngle,
         endVelocity,
         rotationRadius,
-        driverVelocity,
+        driverInput,
     )

@@ -1,5 +1,6 @@
 package frc.robot.lib.autopilot.sim
 
+import frc.robot.LOOP_TIME as DT
 import frc.robot.field.FIELD_OBSTACLES
 import frc.robot.lib.FlippingUtil
 import frc.robot.lib.autopilot.APConstraints
@@ -7,10 +8,12 @@ import frc.robot.lib.autopilot.APPotentialField
 import frc.robot.lib.autopilot.APProfile
 import frc.robot.lib.autopilot.APTarget
 import frc.robot.lib.autopilot.Autopilot
+import frc.robot.lib.extensions.Vector2d
 import frc.robot.lib.extensions.clampNorm
 import frc.robot.lib.extensions.cm
 import frc.robot.lib.extensions.deg
 import frc.robot.lib.extensions.get
+import frc.robot.lib.extensions.m
 import frc.robot.lib.extensions.mps
 import java.io.File
 import org.wpilib.math.geometry.Pose2d
@@ -22,13 +25,12 @@ import org.wpilib.math.kinematics.ChassisVelocities
 // ./gradlew apfSim [--args="startX startY targetX targetY [entryDeg]"]
 // Writes build/apf-sim/report.html.
 
-private const val DT = 0.02
 private const val MAX_SPEED = 4.0
 private const val MAX_ACCEL = 7.0
 private const val HEADING_KP = 8.0
 private const val ROBOT_RADIUS = 0.45
 
-val FIELD = APPotentialField(FIELD_OBSTACLES, ROBOT_RADIUS)
+val FIELD = APPotentialField(FIELD_OBSTACLES, ROBOT_RADIUS.m)
 
 private val PROFILE =
     APProfile(
@@ -44,12 +46,12 @@ data class Scenario(
     val target: APTarget,
     val useField: Boolean = true,
     /** Driver input (m/s, field relative) as a function of time. */
-    val driver: (Double) -> Translation2d = { Translation2d.ZERO },
+    val driver: (Double) -> Vector2d = { Vector2d.ZERO },
 )
 
 data class Sample(
     val pose: Pose2d,
-    val repulsive: Translation2d,
+    val repulsive: Vector2d,
     val driver: Translation2d,
 )
 
@@ -66,7 +68,7 @@ data class SimResult(
 fun simulate(scenario: Scenario, timeout: Double = 12.0): SimResult {
     val autopilot = Autopilot(PROFILE, FIELD.takeIf { scenario.useField })
     var pose = scenario.start
-    var velocity = Translation2d.ZERO
+    var velocity = Vector2d.ZERO
     val samples = mutableListOf<Sample>()
     for (i in 0..(timeout / DT).toInt()) {
         val driver = scenario.driver(i * DT)
@@ -76,10 +78,7 @@ fun simulate(scenario: Scenario, timeout: Double = 12.0): SimResult {
             }
         val result = autopilot.calculate(pose, speeds, scenario.target, driver)
         samples += Sample(pose, result.repulsive, driver)
-        if (
-            driver == Translation2d.ZERO &&
-                autopilot.atTarget(pose, scenario.target)
-        ) {
+        if (autopilot.atTarget(pose, scenario.target)) {
             return SimResult(scenario, samples, true)
         }
         val command = Translation2d(result.vx[mps], result.vy[mps])
@@ -128,7 +127,7 @@ fun scenarios(): List<Scenario> =
         ),
         Scenario("Dock against wall", pose(3.2, 2.2), target(1.6, 0.48)),
         Scenario("Driver nudge", pose(2.2, 4.03), target(7.2, 4.03)) {
-            if (it in 0.3..1.3) Translation2d(0.0, 2.0) else Translation2d.ZERO
+            if (it in 0.3..1.3) Vector2d(0.0, 2.0) else Vector2d.ZERO
         },
         Scenario("Red side", pose(14.4, 4.0, 180.0), target(9.4, 4.1, 180.0)),
     )

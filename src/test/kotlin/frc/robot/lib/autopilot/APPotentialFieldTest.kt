@@ -3,6 +3,7 @@ package frc.robot.lib.autopilot
 import frc.robot.lib.autopilot.sim.scenarios
 import frc.robot.lib.autopilot.sim.simulate
 import frc.robot.lib.autopilot.sim.summary
+import frc.robot.lib.extensions.cm
 import kotlin.math.sqrt
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -54,8 +55,8 @@ class APPotentialFieldTest {
     private val field =
         APPotentialField(
             listOf(APObstacle(t(0.0, 0.0), t(0.0, 10.0))),
-            0.5,
-            safetyMargin = 0.0,
+            50.cm,
+            safetyMargin = 0.cm,
         )
     private val far = t(5.0, 50.0)
 
@@ -72,7 +73,7 @@ class APPotentialFieldTest {
         val desired = t(-4.0, 0.1)
         val result =
             desired + field.repulsiveVelocity(t(0.8, 5.0), desired, far)
-        assertEquals(sqrt(2 * field.brakingAcceleration * 0.3), -result.x, 1e-9)
+        assertEquals(sqrt(2 * 4.0 * 0.3), -result.x, 1e-9)
         assertTrue(result.y > desired.y)
     }
 }
