@@ -1,5 +1,6 @@
 package frc.robot.lib.align
 
+import choreo.trajectory.SwerveSample
 import frc.robot.drive
 import frc.robot.field.FIELD_OBSTACLES
 import frc.robot.lib.TuneablePIDController
@@ -8,12 +9,15 @@ import frc.robot.lib.autopilot.APPotentialField
 import frc.robot.lib.autopilot.APProfile
 import frc.robot.lib.autopilot.APTarget
 import frc.robot.lib.autopilot.Autopilot
+import frc.robot.lib.autopilot.nextSample
+import frc.robot.lib.autopilot.swerveSample
 import frc.robot.lib.commands.UnnamedCommand
 import frc.robot.lib.commands.invoke
 import frc.robot.lib.extensions.Vector2d
 import frc.robot.lib.extensions.cm
 import frc.robot.lib.extensions.deg
 import frc.robot.lib.extensions.get
+import frc.robot.lib.extensions.m
 import frc.robot.lib.extensions.mps
 import frc.robot.lib.extensions.rad
 import frc.robot.lib.extensions.rad_ps
@@ -27,7 +31,6 @@ import org.wpilib.math.geometry.Pose2d
 import org.wpilib.math.geometry.Rotation2d
 import org.wpilib.math.kinematics.ChassisVelocities
 import org.wpilib.math.util.MathUtil
-import org.wpilib.units.measure.AngularVelocity
 import org.wpilib.units.measure.Distance
 import org.wpilib.units.measure.LinearVelocity
 
@@ -37,6 +40,10 @@ private val kConstraints =
         acceleration = 5.5,
         jerk = 300.0,
     )
+
+// Entering from further out overshoots: Autopilot snaps its direction towards
+// the target, which the trajectory reference follows but the robot can't.
+private val kFinalStretchRadius = 15.cm
 
 // TODO: Measure robotRadius (center to bumper corner).
 private val kField = APPotentialField(FIELD_OBSTACLES, robotRadius = 45.cm)
@@ -55,15 +62,6 @@ private val autopilot = Autopilot(kProfile, kField)
 
 private val anglePIDController =
     TuneablePIDController("alignAnglePIDController", 8.0, 0.0, 0.5)
-
-private fun Autopilot.APResult.toChassisVelocities(
-    omegaResult: AngularVelocity
-) =
-    ChassisVelocities(
-        vx,
-        vy,
-        omegaResult,
-    )
 
 fun runToPose(
     targetSupplier: () -> Pose2d,
@@ -84,6 +82,7 @@ fun runToPose(
         .update() // Update gains from network at the start of execution
     anglePIDController.enableContinuousInput(-PI, PI)
     setpointUnwrapper.reset()
+    var finalStretch: SwerveSample? = null
 
     while (true) {
         val target = apTarget()
@@ -109,8 +108,7 @@ fun runToPose(
                     .coerceAtMost(1.0),
             )
         val velocities =
-            result
-                .toChassisVelocities(omegaResult.rad_ps)
+            ChassisVelocities(result.vx, result.vy, omegaResult.rad_ps)
                 .toRobotRelative(drive.pose.rotation)
         val error = (result.targetAngle - drive.pose.rotation)
         val setpoint =
@@ -120,7 +118,18 @@ fun runToPose(
         Logger.recordOutput("Alignment/targetAngle", setpoint)
         Logger.recordOutput("Alignment/measuredAngle", measured)
         Logger.recordOutput("Alignment/repulsive", result.repulsive)
-        drive.runVelocity(velocities)
+        // Final stretch: follow Autopilot as a trajectory for on-point
+        // alignment.
+        val distance =
+            drive.pose.translation.getDistance(target.reference.translation)
+        if (finalStretch == null && distance < kFinalStretchRadius[m]) {
+            val speeds = drive.fieldOrientedSpeeds
+            finalStretch =
+                swerveSample(drive.pose, Vector2d(speeds.vx, speeds.vy))
+        }
+        finalStretch = finalStretch?.let { autopilot.nextSample(it, target) }
+        finalStretch?.let(drive::followTrajectory)
+            ?: drive.runVelocity(velocities)
         if (autopilot.atTarget(drive.pose, target)) break
         yield()
     }
