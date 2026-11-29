@@ -10,4 +10,4 @@ Licensed under the [MIT License](../../../../../../../LICENSE-Autopilot.txt)
 - `APPotentialField`: caps speed towards obstacles to what can still brake, and slides along them. Pass it to `Autopilot`.
 - `Autopilot.calculate(..., driverVelocity)`: driver input, blended by its share of `constraints.velocity`.
 - `field/FieldObstacles.kt`: hubs, towers and walls.
-- `./gradlew apfSim [--args="startX startY targetX targetY [entryDeg]"]` simulates routes offline and writes `build/apf-sim/report.html`. The built-in routes also run in `./gradlew test`.
+- `./gradlew apfSim [--args="startX startY targetX targetY [entryDeg]"]` simulates routes offline and writes `build/apf-sim/report.html`.
