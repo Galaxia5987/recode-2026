@@ -114,3 +114,36 @@ fun Rectangle2d.flipIfNeeded(): Rectangle2d =
     else this
 
 fun Translation3d.toPose3d(): Pose3d = Pose3d(this, Rotation3d.ZERO)
+
+fun Translation2d.unit(): Translation2d = if (norm == 0.0) this else this / norm
+
+fun Translation2d.clampNorm(max: Double): Translation2d =
+    if (norm <= max) this else this * (max / norm)
+
+fun Translation2d.closestPointOnSegment(
+    a: Translation2d,
+    b: Translation2d,
+): Translation2d {
+    val ab = b - a
+    val lengthSquared = ab.dot(ab)
+    if (lengthSquared == 0.0) return a
+    return a + ab * ((this - a).dot(ab) / lengthSquared).coerceIn(0.0, 1.0)
+}
+
+/** Even-odd ray casting; [polygon] may be concave. */
+fun Translation2d.isInsidePolygon(polygon: List<Translation2d>): Boolean =
+    polygon.indices.count {
+        val a = polygon[it]
+        val b = polygon[(it + 1) % polygon.size]
+        (a.y > y) != (b.y > y) &&
+            x < a.x + (y - a.y) * (b.x - a.x) / (b.y - a.y)
+    } % 2 == 1
+
+fun Rectangle2d.corners(): List<Translation2d> =
+    listOf(1.0 to 1.0, -1.0 to 1.0, -1.0 to -1.0, 1.0 to -1.0).map { (sx, sy) ->
+        center
+            .transformBy(
+                Transform2d(sx * xWidth / 2, sy * yWidth / 2, Rotation2d.ZERO)
+            )
+            .translation
+    }

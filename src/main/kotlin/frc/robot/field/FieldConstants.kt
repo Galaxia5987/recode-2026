@@ -13,7 +13,7 @@ import org.wpilib.units.measure.Distance
 val ALLIANCE_ZONE_WIDTH: Distance = 4.03.m
 val EXTENDED_ALLIANCE_ZONE_WIDTH: Distance = 5.237.m
 
-private val HUB_TRANSLATION_BLUE = Translation2d(4620.41.mm, 4034.63.mm)
+internal val HUB_TRANSLATION_BLUE = Translation2d(4620.41.mm, 4034.63.mm)
 
 val HUB_TRANSLATION: Translation2d by periodic {
     HUB_TRANSLATION_BLUE.flipIfNeeded()
@@ -55,7 +55,7 @@ val EXTENDED_ALLIANCE_ZONE: Rectangle2d by periodic {
     EXTENDED_ALLIANCE_ZONE_BLUE_RECTANGLE.flipIfNeeded()
 }
 
-private val CLIMB_RECTANGLE_BLUE =
+internal val CLIMB_RECTANGLE_BLUE =
     Rectangle2d(Translation2d(0.0, 3.113), Translation2d(1.060, 4.363))
 
 val CLIMB_RECTANGLE: Rectangle2d by periodic {
