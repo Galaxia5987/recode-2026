@@ -294,3 +294,15 @@ spotless {
         }
     }
 }
+
+// Offline Autopilot + potential field simulation (no HAL / sim GUI needed).
+// ./gradlew apfSim                       -> built-in scenarios
+// ./gradlew apfSim --args="2 4 7.5 4"    -> custom route: startX startY targetX targetY [entryDeg] [headingDeg]
+// Writes build/apf-sim/report.html
+tasks.register('apfSim', JavaExec) {
+    group = 'simulation'
+    description = 'Simulates Autopilot with obstacle avoidance and writes build/apf-sim/report.html'
+    classpath = sourceSets.test.runtimeClasspath
+    mainClass = project.findProperty('simMain') ?: 'frc.robot.lib.autopilot.sim.APFSimulationKt'
+    workingDir = projectDir
+}

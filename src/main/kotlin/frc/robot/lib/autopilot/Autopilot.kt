@@ -1,6 +1,8 @@
 // Copied from [Autopilot](https://github.com/therekrab/autopilot) by Nolan
 // Barker
 // Licensed under the MIT License
+// Modified: obstacle avoidance (APPotentialField) and driver input
+// (APDriverConfig) are mixed into the goal velocity before `correct`.
 
 package frc.robot.lib.autopilot
 
@@ -22,15 +24,30 @@ import org.wpilib.units.measure.LinearVelocity
 /**
  * Autopilot tries to drive a robot to a goal in 2-D space.
  *
- * Autopilot is a stateless algorithm; as such, it does not "think ahead" and
- * cannot avoid obstacles. Any math that Autopilot needs is already worked out
- * such that only a small amount of computation is necessary on the fly.
- * Autopilot is designed to be used in a drivetrain's control loop, where the
- * current state of the robot is passed in, and the next velocity is returned.
+ * Autopilot is a stateless algorithm; it does not "think ahead". Any math that
+ * Autopilot needs is already worked out such that only a small amount of
+ * computation is necessary on the fly. Autopilot is designed to be used in a
+ * drivetrain's control loop, where the current state of the robot is passed in,
+ * and the next velocity is returned.
+ *
+ * Each call runs this pipeline (all field relative, in m/s):
+ * 1. [attractiveVelocity]: drive at the target (beeline or entry-angle
+ *    "swirl"), at the fastest speed that can still stop in time.
+ * 2. [blendDriverInput]: mix in the driver's stick, if [driver] is set.
+ * 3. [APPotentialField.repulsiveVelocity]: steer around obstacles, if [field]
+ *    is set.
+ * 4. Clamp the speed so obstacles cannot make the robot overshoot.
+ * 5. [correct]: limit acceleration from the robot's measured velocity.
  *
  * @param profile The profile that the autopilot will use for all actions.
+ * @param field Obstacles to avoid; null disables obstacle avoidance.
+ * @param driver How driver input is mixed in; null ignores driver input.
  */
-class Autopilot(private val profile: APProfile) {
+class Autopilot(
+    private val profile: APProfile,
+    val field: APPotentialField? = null,
+    val driver: APDriverConfig? = null,
+) {
     /**
      * Returns the next field relative velocity for the trajectory.
      *
@@ -38,12 +55,16 @@ class Autopilot(private val profile: APProfile) {
      * @param robotRelativeSpeeds The robot's current **robot relative**
      *   [ChassisVelocities].
      * @param target The target the robot should drive towards.
+     * @param driverVelocity The driver's requested velocity, field relative in
+     *   the blue origin frame, in m/s (see [joystickToFieldVelocity]). Ignored
+     *   when [driver] is null.
      * @return an [APResult] containing the next velocity and target angle
      */
     fun calculate(
         current: Pose2d,
         robotRelativeSpeeds: ChassisVelocities,
         target: APTarget,
+        driverVelocity: Translation2d = Translation2d.ZERO,
     ): APResult {
         val offset =
             toTargetCoordinateFrame(
@@ -51,27 +72,66 @@ class Autopilot(private val profile: APProfile) {
                 target,
             )
 
-        if (offset == Translation2d.ZERO) {
+        if (
+            offset == Translation2d.ZERO && driverVelocity == Translation2d.ZERO
+        ) {
             return APResult(0.mps, 0.mps, target.reference.rotation)
         }
 
         val fieldRelativeSpeeds =
             robotRelativeSpeeds.toTranslation2d().rotateBy(current.rotation)
-
-        val initial = toTargetCoordinateFrame(fieldRelativeSpeeds, target)
         val disp = offset.norm
-        val goal =
-            if (target.entryAngle == null || disp < profile.beelineRadius[m]) {
-                val towardsTarget = offset / disp
-                towardsTarget *
-                    (profile.constraints.calculateMaxVelocity(disp) +
-                        target.velocity)
-            } else {
-                calculateSwirlyVelocity(offset, target)
-            }
-        val velocity = toGlobalCoordinateFrame(correct(initial, goal), target)
+
+        // Capped here (not only in `correct`) so the field and the driver
+        // blend work from a speed the robot can actually reach.
+        val attractive =
+            toGlobalCoordinateFrame(attractiveVelocity(offset, target), target)
+                .clampMagnitude(profile.constraints.velocity)
+        val withDriver =
+            driver?.let { blendDriverInput(attractive, driverVelocity, it) }
+                ?: attractive
+        val repulsive =
+            field?.repulsiveVelocity(
+                current.translation,
+                withDriver,
+                target.reference.translation,
+            ) ?: Translation2d.ZERO
+        val desired =
+            (withDriver + repulsive).clampMagnitude(
+                maxOf(attractive.norm, withDriver.norm)
+            )
+        val velocity = correct(fieldRelativeSpeeds, desired)
         val rotation = getRotationTarget(current.rotation, target, disp)
-        return APResult(velocity.x.mps, velocity.y.mps, rotation)
+        return APResult(
+            velocity.x.mps,
+            velocity.y.mps,
+            rotation,
+            APDebug(attractive, withDriver, repulsive, desired, velocity),
+        )
+    }
+
+    /**
+     * The velocity that drives straight at the target, or along the entry angle
+     * swirl, in the target's coordinate frame.
+     *
+     * @param offset Robot-to-target offset, in the target's coordinate frame.
+     * @param target The target that Autopilot is trying to reach.
+     */
+    fun attractiveVelocity(
+        offset: Translation2d,
+        target: APTarget,
+    ): Translation2d {
+        val disp = offset.norm
+        if (disp == 0.0) return Translation2d.ZERO
+        return if (
+            target.entryAngle == null || disp < profile.beelineRadius[m]
+        ) {
+            offset / disp *
+                (profile.constraints.calculateMaxVelocity(disp) +
+                    target.velocity)
+        } else {
+            calculateSwirlyVelocity(offset, target)
+        }
     }
 
     /**
@@ -104,7 +164,10 @@ class Autopilot(private val profile: APProfile) {
         initial: Translation2d,
         goal: Translation2d,
     ): Translation2d {
-        val angleOffset = goal.getAngleOrDefault()
+        // With no goal direction, slow down along the current motion instead.
+        val angleOffset =
+            if (goal.norm > 1e-9) goal.getAngleOrDefault()
+            else initial.getAngleOrDefault()
         val adjustedGoal = goal.rotateBy(-angleOffset)
         val adjustedInitial = initial.rotateBy(-angleOffset)
         val initialI = adjustedInitial.x
@@ -219,6 +282,25 @@ class Autopilot(private val profile: APProfile) {
         val vx: LinearVelocity,
         val vy: LinearVelocity,
         val targetAngle: Rotation2d,
+        val debug: APDebug? = null,
+    )
+
+    /**
+     * Every stage of the [calculate] pipeline, field relative, in m/s. Useful
+     * for logging and for the simulation.
+     *
+     * @property attractive Autopilot's own goal velocity.
+     * @property withDriver [attractive] mixed with the driver's input.
+     * @property repulsive The obstacle avoidance velocity.
+     * @property desired The clamped sum, before acceleration limiting.
+     * @property output The final velocity after acceleration limiting.
+     */
+    data class APDebug(
+        val attractive: Translation2d,
+        val withDriver: Translation2d,
+        val repulsive: Translation2d,
+        val desired: Translation2d,
+        val output: Translation2d,
     )
 
     private companion object {
