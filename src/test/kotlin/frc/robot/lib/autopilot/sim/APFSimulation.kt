@@ -30,16 +30,7 @@ private const val MAX_ACCEL = 7.0
 private const val HEADING_KP = 8.0
 private const val ROBOT_RADIUS = 0.45
 
-private const val RELEASE_RADIUS = 0.75
-private const val FINAL_STRETCH_RADIUS = 0.15
-private const val TRANSLATION_KP = 10.0
-
-val FIELD =
-    APPotentialField(
-        FIELD_OBSTACLES,
-        ROBOT_RADIUS.m,
-        releaseRadius = RELEASE_RADIUS.m,
-    )
+val FIELD = APPotentialField(FIELD_OBSTACLES, ROBOT_RADIUS.m)
 
 private val PROFILE =
     APProfile(
@@ -90,11 +81,7 @@ fun simulate(scenario: Scenario, timeout: Double = 12.0): SimResult {
         if (autopilot.atTarget(pose, scenario.target)) {
             return SimResult(scenario, samples, true)
         }
-        val error = scenario.target.reference.translation - pose.translation
-        // Final stretch: P on the position error, as runToPose does.
-        val command =
-            if (error.norm < FINAL_STRETCH_RADIUS) error * TRANSLATION_KP
-            else Vector2d(result.vx[mps], result.vy[mps])
+        val command = Translation2d(result.vx[mps], result.vy[mps])
         velocity =
             (velocity + (command - velocity).clampNorm(MAX_ACCEL * DT))
                 .clampNorm(MAX_SPEED)

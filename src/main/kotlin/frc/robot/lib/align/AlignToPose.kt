@@ -14,9 +14,9 @@ import frc.robot.lib.extensions.Vector2d
 import frc.robot.lib.extensions.cm
 import frc.robot.lib.extensions.deg
 import frc.robot.lib.extensions.get
-import frc.robot.lib.extensions.m
 import frc.robot.lib.extensions.mps
 import frc.robot.lib.extensions.rad
+import frc.robot.lib.extensions.rad_ps
 import frc.robot.lib.extensions.radians
 import frc.robot.lib.math.AngleUnwrapper
 import frc.robot.subsystems.drive.TunerConstants
@@ -27,6 +27,7 @@ import org.wpilib.math.geometry.Pose2d
 import org.wpilib.math.geometry.Rotation2d
 import org.wpilib.math.kinematics.ChassisVelocities
 import org.wpilib.math.util.MathUtil
+import org.wpilib.units.measure.AngularVelocity
 import org.wpilib.units.measure.Distance
 import org.wpilib.units.measure.LinearVelocity
 
@@ -52,14 +53,17 @@ private val kProfile =
 
 private val autopilot = Autopilot(kProfile, kField)
 
-private val xController =
-    TuneablePIDController("alignXController", 10.0, 0.0, 0.0)
-private val yController =
-    TuneablePIDController("alignYController", 10.0, 0.0, 0.0)
-private val kFinalStretchRadius = 15.cm
-
 private val anglePIDController =
     TuneablePIDController("alignAnglePIDController", 8.0, 0.0, 0.5)
+
+private fun Autopilot.APResult.toChassisVelocities(
+    omegaResult: AngularVelocity
+) =
+    ChassisVelocities(
+        vx,
+        vy,
+        omegaResult,
+    )
 
 fun runToPose(
     targetSupplier: () -> Pose2d,
@@ -80,8 +84,6 @@ fun runToPose(
         .update() // Update gains from network at the start of execution
     anglePIDController.enableContinuousInput(-PI, PI)
     setpointUnwrapper.reset()
-    xController.update()
-    yController.update()
 
     while (true) {
         val target = apTarget()
@@ -106,20 +108,9 @@ fun runToPose(
                 (abs(driver.omega) / drive.maxAngularSpeedRadPerSec)
                     .coerceAtMost(1.0),
             )
-        val goal = target.reference.translation
-        // Final stretch: PIDs for on-point alignment.
-        val translation =
-            if (
-                drive.pose.translation.getDistance(goal) <
-                    kFinalStretchRadius[m]
-            )
-                Vector2d(
-                    xController.calculate(drive.pose.x, goal.x),
-                    yController.calculate(drive.pose.y, goal.y),
-                )
-            else Vector2d(result.vx[mps], result.vy[mps])
         val velocities =
-            ChassisVelocities(translation.x, translation.y, omegaResult)
+            result
+                .toChassisVelocities(omegaResult.rad_ps)
                 .toRobotRelative(drive.pose.rotation)
         val error = (result.targetAngle - drive.pose.rotation)
         val setpoint =
