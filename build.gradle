@@ -150,6 +150,8 @@ sourceSets {
 
 test {
     useJUnitPlatform()
+    // src/test holds the Autopilot simulation, which has no tests.
+    failOnNoDiscoveredTests = false
     // Commands v3 uses JDK continuations; match the robot launch configuration.
     jvmArgs '--add-opens=java.base/jdk.internal.vm=ALL-UNNAMED',
             '--add-opens=java.base/java.lang=ALL-UNNAMED'
