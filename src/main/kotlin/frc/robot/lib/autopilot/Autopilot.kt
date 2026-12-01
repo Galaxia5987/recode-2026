@@ -77,10 +77,17 @@ class Autopilot(
         val attractive = goal.fromTargetFrame(target).clampNorm(maxVelocity)
         // Linear blend weighted by stick strength: no stick is pure Autopilot,
         // asking for max velocity hands the driver full control.
+        val normMult = attractive.norm * driverVelocity.norm
+        // |cos| of the angle between stick and Autopilot; 1 when either is
+        // zero so the blend never divides by zero (NaN).
+        val alignment =
+            if (normMult < 1e-9) 1.0
+            else abs(attractive.dot(driverVelocity) / normMult)
+        val driverWeight = (driverVelocity.norm / maxVelocity) * alignment
         val blended =
             attractive.interpolate(
                 driverVelocity,
-                (driverVelocity.norm / maxVelocity).coerceAtMost(1.0),
+                driverWeight.coerceAtMost(1.0),
             )
         // Avoidance acts on the blended velocity, so the driver can't push into
         // an obstacle either.
