@@ -4,6 +4,9 @@
 
 package frc.robot.lib.autopilot
 
+import frc.robot.LOOP_TIME
+import frc.robot.lib.extensions.Vector2d
+import frc.robot.lib.extensions.clampNorm
 import frc.robot.lib.extensions.get
 import frc.robot.lib.extensions.getAngleOrDefault
 import frc.robot.lib.extensions.m
@@ -29,8 +32,12 @@ import org.wpilib.units.measure.LinearVelocity
  * current state of the robot is passed in, and the next velocity is returned.
  *
  * @param profile The profile that the autopilot will use for all actions.
+ * @param field Obstacles to avoid, if any.
  */
-class Autopilot(private val profile: APProfile) {
+class Autopilot(
+    private val profile: APProfile,
+    private val field: APPotentialField? = null,
+) {
     /**
      * Returns the next field relative velocity for the trajectory.
      *
@@ -38,19 +45,22 @@ class Autopilot(private val profile: APProfile) {
      * @param robotRelativeSpeeds The robot's current **robot relative**
      *   [ChassisVelocities].
      * @param target The target the robot should drive towards.
+     * @param driverVelocity Driver input, field relative (blue origin), m/s.
      * @return an [APResult] containing the next velocity and target angle
      */
     fun calculate(
         current: Pose2d,
         robotRelativeSpeeds: ChassisVelocities,
         target: APTarget,
+        driverVelocity: Vector2d = Vector2d.ZERO,
     ): APResult {
         val offset =
-            toTargetCoordinateFrame(
-                target.reference.translation - current.translation,
-                target,
+            (target.reference.translation - current.translation).toTargetFrame(
+                target
             )
 
+        // Arrived: stop, even under driver input; the command ends and normal
+        // driving resumes.
         if (offset == Translation2d.ZERO) {
             return APResult(0.mps, 0.mps, target.reference.rotation)
         }
@@ -58,64 +68,69 @@ class Autopilot(private val profile: APProfile) {
         val fieldRelativeSpeeds =
             robotRelativeSpeeds.toTranslation2d().rotateBy(current.rotation)
 
-        val initial = toTargetCoordinateFrame(fieldRelativeSpeeds, target)
         val disp = offset.norm
         val goal =
-            if (target.entryAngle == null || disp < profile.beelineRadius[m]) {
-                val towardsTarget = offset / disp
-                towardsTarget *
-                    (profile.constraints.calculateMaxVelocity(disp) +
-                        target.velocity)
-            } else {
-                calculateSwirlyVelocity(offset, target)
-            }
-        val velocity = toGlobalCoordinateFrame(correct(initial, goal), target)
+            if (target.entryAngle == null || disp < profile.beelineRadius[m])
+                calculateBeelineVelocity(offset, target)
+            else calculateSwirlyVelocity(offset, target)
+        val maxVelocity = profile.constraints.velocity
+        val attractive = goal.fromTargetFrame(target).clampNorm(maxVelocity)
+        // Linear blend weighted by stick strength: no stick is pure Autopilot,
+        // asking for max velocity hands the driver full control.
+        val blended =
+            attractive.interpolate(
+                driverVelocity,
+                (driverVelocity.norm / maxVelocity).coerceAtMost(1.0),
+            )
+        // Avoidance acts on the blended velocity, so the driver can't push into
+        // an obstacle either.
+        val repulsive =
+            field?.repulsiveVelocity(
+                current.translation,
+                blended,
+                target.reference.translation,
+            ) ?: Vector2d.ZERO
+        // Sliding around an obstacle must not speed the robot up.
+        val desired =
+            (blended + repulsive).clampNorm(
+                maxOf(attractive.norm, blended.norm)
+            )
+        val velocity = limitAcceleration(fieldRelativeSpeeds, desired)
         val rotation = getRotationTarget(current.rotation, target, disp)
-        return APResult(velocity.x.mps, velocity.y.mps, rotation)
+        return APResult(velocity.x.mps, velocity.y.mps, rotation, repulsive)
     }
 
-    /**
-     * Turns any other coordinate frame into a coordinate frame with positive x
-     * meaning in the direction of the target's entry angle, if applicable
-     * (otherwise no change to angles).
-     */
-    private fun toTargetCoordinateFrame(
-        coords: Translation2d,
+    /** Positive x along the target's entry angle, if it has one. */
+    private fun Translation2d.toTargetFrame(target: APTarget) =
+        rotateBy(-(target.entryAngle ?: Rotation2d.ZERO))
+
+    private fun Translation2d.fromTargetFrame(target: APTarget) =
+        rotateBy(target.entryAngle ?: Rotation2d.ZERO)
+
+    /** Straight at the target, as fast as it can still stop. */
+    private fun calculateBeelineVelocity(
+        offset: Translation2d,
         target: APTarget,
-    ) = coords.rotateBy(-(target.entryAngle ?: Rotation2d.ZERO))
+    ) =
+        offset / offset.norm *
+            (profile.constraints.calculateMaxVelocity(offset.norm) +
+                target.velocity)
 
     /**
-     * Turns a translation from a target-relative coordinate frame to a global
-     * coordinate frame.
+     * Moves [current] towards [goal] within the profile's acceleration limit.
+     * Only speed along [goal]'s direction is kept, so the direction itself
+     * changes immediately.
      */
-    private fun toGlobalCoordinateFrame(
-        coords: Translation2d,
-        target: APTarget,
-    ) = coords.rotateBy(target.entryAngle ?: Rotation2d.ZERO)
-
-    /**
-     * Attempts to drive the initial translation to the goal translation using
-     * the parameters for acceleration given in the profile.
-     *
-     * @param initial The initial translation to drive from
-     * @param goal The goal translation to drive to
-     */
-    private fun correct(
-        initial: Translation2d,
-        goal: Translation2d,
-    ): Translation2d {
-        val angleOffset = goal.getAngleOrDefault()
-        val adjustedGoal = goal.rotateBy(-angleOffset)
-        val adjustedInitial = initial.rotateBy(-angleOffset)
-        val initialI = adjustedInitial.x
-        // we cap the adjusted I because we'd rather adjust now than overshoot.
-        val goalI = adjustedGoal.x.coerceAtMost(profile.constraints.velocity)
-        val adjustedI =
+    private fun limitAcceleration(current: Vector2d, goal: Vector2d): Vector2d {
+        val direction = goal.angle.orElseGet { current.getAngleOrDefault() }
+        val goalSpeed = goal.norm.coerceAtMost(profile.constraints.velocity)
+        val currentSpeed = current.rotateBy(-direction).x
+        val speed =
             minOf(
-                goalI,
-                push(initialI, goalI, profile.constraints.acceleration),
+                goalSpeed,
+                push(currentSpeed, goalSpeed, profile.constraints.acceleration),
             )
-        return Translation2d(adjustedI, 0.0).rotateBy(angleOffset)
+        return Vector2d(speed, direction)
     }
 
     /**
@@ -126,7 +141,7 @@ class Autopilot(private val profile: APProfile) {
      * acceleration threshold.
      */
     private fun push(start: Double, end: Double, accel: Double): Double {
-        val maxChange = accel * DT
+        val maxChange = accel * LOOP_TIME
         return when {
             abs(start - end) < maxChange -> end
             start > end -> start - maxChange
@@ -219,9 +234,6 @@ class Autopilot(private val profile: APProfile) {
         val vx: LinearVelocity,
         val vy: LinearVelocity,
         val targetAngle: Rotation2d,
+        val repulsive: Vector2d = Vector2d.ZERO,
     )
-
-    private companion object {
-        const val DT = 0.020
-    }
 }

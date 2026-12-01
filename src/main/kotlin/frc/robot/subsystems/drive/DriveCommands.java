@@ -110,45 +110,17 @@ public class DriveCommands {
     }
 
     /**
-     * Field relative drive command using two joysticks (controlling linear and angular velocities).
+     * Field relative drive command.
+     *
+     * @param velocities Field relative (blue origin) velocities, m/s and rad/s, e.g. {@code
+     *     DriverInput::fieldVelocities}.
      */
-    public static Command joystickDrive(
-            DoubleSupplier xSupplier, DoubleSupplier ySupplier, DoubleSupplier omegaSupplier) {
+    public static Command joystickDrive(Supplier<ChassisVelocities> velocities) {
         return drive.run(
                         (coroutine) -> {
                             while (true) {
-                                // Get linear velocity
-                                Translation2d linearVelocity =
-                                        getLinearVelocityFromJoysticks(
-                                                xSupplier.getAsDouble(), ySupplier.getAsDouble());
-
-                                // Apply rotation deadband
-                                double omega =
-                                        MathUtil.applyDeadband(
-                                                omegaSupplier.getAsDouble(), DEADBAND);
-
-                                // Square rotation value for more precise control
-                                omega = Math.copySign(omega * omega, omega);
-
-                                double maxSpeed = drive.getMaxLinearSpeedMetersPerSec();
-                                double maxAngularSpeed = drive.getMaxAngularSpeedRadPerSec();
-
-                                // Convert to field relative speeds & send command
-                                ChassisVelocities speeds =
-                                        new ChassisVelocities(
-                                                linearVelocity.getX() * maxSpeed,
-                                                linearVelocity.getY() * maxSpeed,
-                                                omega * maxAngularSpeed);
-                                boolean isFlipped = AllianceHelperKt.getIS_RED();
-
-                                ChassisVelocities robotRelativeSpeeds =
-                                        speeds.toRobotRelative(
-                                                isFlipped
-                                                        ? drive.getRotation()
-                                                                .plus(Rotation2d.fromDegrees(180))
-                                                        : drive.getRotation());
-
-                                drive.runVelocity(robotRelativeSpeeds);
+                                drive.runVelocity(
+                                        velocities.get().toRobotRelative(drive.getRotation()));
                                 coroutine.yield();
                             }
                         })
