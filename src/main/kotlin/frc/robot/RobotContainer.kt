@@ -3,6 +3,7 @@ package frc.robot
 import frc.robot.autonomous.Autos
 import frc.robot.lib.AutoChooser
 import frc.robot.lib.BasicAlerts
+import frc.robot.lib.DriverInput
 import frc.robot.lib.MechanismRegistry
 import frc.robot.lib.Mode
 import frc.robot.lib.autonomous.autoRoutines
@@ -41,12 +42,13 @@ object RobotContainer {
     }
 
     private fun configureDefaultCommands() {
+        DriverInput.bind(
+            { -driverController.leftY },
+            { -driverController.leftX },
+            { -driverController.rightX },
+        )
         drive.defaultCommand =
-            DriveCommands.joystickDrive(
-                { -driverController.leftY },
-                { -driverController.leftX },
-                { -driverController.rightX },
-            )
+            DriveCommands.joystickDrive(DriverInput::fieldVelocities)
     }
 
     private fun configureButtonBindings() {
