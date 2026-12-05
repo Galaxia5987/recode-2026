@@ -43,7 +43,7 @@ class UniversalTalonFX(
     private val canbus: CANBus = CANBus(CANPort.CAN_S0),
     private val subsystem: String = getFileNameFromStack(),
     private val motorName: String = "motorId $port",
-    private val config: TalonFXConfiguration = TalonFXConfiguration(),
+    private var config: TalonFXConfiguration = TalonFXConfiguration(),
     private val simGains: Gains = Gains(1.0),
     private val momentOfInertia: MomentOfInertia = 0.003.kg2m,
     private val gearRatio: Double = 1.0,
@@ -104,7 +104,7 @@ class UniversalTalonFX(
         encoderId: Int,
         canbus: CANBus = this.canbus,
         encoderConfig: CANcoderConfiguration,
-        configureMotor: Boolean = true
+        configureMotor: Boolean = true,
     ) = apply {
         if (CURRENT_MODE != Mode.REAL) return@apply
         absoluteEncoder =
@@ -115,6 +115,7 @@ class UniversalTalonFX(
             config.Feedback.FeedbackRemoteSensorID = encoderId
             config.Feedback.FeedbackSensorSource =
                 FeedbackSensorSourceValue.FusedCANcoder
+            this.config = config
             motorIO.applyConfiguration(config)
         }
     }
