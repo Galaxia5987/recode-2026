@@ -79,9 +79,9 @@ object Flywheel : Mechanism {
     //            .named("Subsystems/Flywheel/setVelocity")
 
     fun periodic() {
-        mainMotor.periodic()
-        auxMotor1.periodic()
-        auxMotor2.periodic()
+        mainMotor.updateInputs()
+        auxMotor1.updateInputs()
+        auxMotor2.updateInputs()
 
         Logger.recordOutput("Subsystems/Flywheel/atSetpoint", atSetpoint)
         Logger.recordOutput("Subsystems/Flywheel/setpoint", setpoint)

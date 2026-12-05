@@ -17,7 +17,7 @@ object Funnel : Mechanism, FunnelStateCommandFactory {
         )
 
     init {
-        addPeriodic(mainMotor::periodic)
+        addPeriodic(mainMotor::updateInputs)
     }
 
     private val voltageOut = VoltageOut(0.0)

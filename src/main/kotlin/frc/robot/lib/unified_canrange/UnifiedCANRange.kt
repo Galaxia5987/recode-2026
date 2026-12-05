@@ -3,6 +3,7 @@ package frc.robot.lib.unified_canrange
 import com.ctre.phoenix6.CANBus
 import com.ctre.phoenix6.configs.CANrangeConfiguration
 import frc.robot.CURRENT_MODE
+import frc.robot.lib.InputSource
 import frc.robot.lib.Mode
 import frc.robot.lib.getFileNameFromStack
 import org.littletonrobotics.junction.Logger
@@ -23,7 +24,7 @@ class UnifiedCANRange(
     private val loggingConfig: UnifiedCANRangeLogging =
         UnifiedCANRangeLogging(),
     private val simulationUsesNumber: Boolean = false,
-) {
+) : InputSource {
     private val sensorIO: CANRangeIO =
         if (CURRENT_MODE == Mode.REAL) {
             CANRangeIOReal(port, canbus, configuration, loggingConfig)
@@ -41,7 +42,7 @@ class UnifiedCANRange(
     val inputs
         get() = sensorIO.inputs
 
-    fun periodic() {
+    override fun updateInputs() {
         sensorIO.updateInputs()
         Logger.processInputs("Subsystems/$subsystemName/$sensorName", inputs)
     }

@@ -45,7 +45,7 @@ open class ExtenderIOReal : ExtenderIO {
         get() = motor.inputs
 
     override fun updateInputs() {
-        motor.periodic()
+        motor.updateInputs()
     }
 
     override fun setControl(request: ControlRequest) {
