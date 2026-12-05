@@ -1,7 +1,6 @@
 package frc.robot.subsystems.turret
 
 import com.ctre.phoenix6.configs.*
-import com.ctre.phoenix6.signals.FeedbackSensorSourceValue
 import com.ctre.phoenix6.signals.InvertedValue
 import com.ctre.phoenix6.signals.NeutralModeValue
 import com.ctre.phoenix6.signals.SensorDirectionValue
@@ -56,8 +55,6 @@ val CONFIG =
         Feedback =
             FeedbackConfigs().apply {
                 SensorToMechanismRatio = RATIO
-                FeedbackRemoteSensorID = ENCODER_ID
-                FeedbackSensorSource = FeedbackSensorSourceValue.FusedCANcoder
             }
     }
 

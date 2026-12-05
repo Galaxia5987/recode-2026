@@ -40,7 +40,7 @@ object PreShooter : Mechanism, PreShooterVelocityCommandFactory {
     }
 
     private fun periodic() {
-        motor.periodic()
+        motor.updateInputs()
         Logger.recordOutput("Subsystems/PreShooter/setpoint", setpoint)
         Logger.recordOutput("Subsystems/PreShooter/atSetpoint", atSetpoint)
     }

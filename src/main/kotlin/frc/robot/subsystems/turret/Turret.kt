@@ -1,8 +1,6 @@
 package frc.robot.subsystems.turret
 
-import com.ctre.phoenix6.CANBus
 import com.ctre.phoenix6.controls.PositionVoltage
-import com.ctre.phoenix6.hardware.CANcoder
 import frc.robot.lib.commands.addPeriodic
 import frc.robot.lib.commands.supplierCommand
 import frc.robot.lib.commands.waitUntil
@@ -12,18 +10,17 @@ import frc.robot.lib.universal_motor.UniversalTalonFX
 import org.littletonrobotics.junction.Logger
 import org.wpilib.command3.Mechanism
 import org.wpilib.command3.Trigger
-import org.wpilib.hardware.bus.CANPort
 import org.wpilib.units.measure.Angle
 
 object Turret : Mechanism {
-    private val absoluteEncoder = CANcoder(ENCODER_ID, CANBus(CANPort.CAN_S0))
     private val motor: UniversalTalonFX =
         UniversalTalonFX(
-            port = PORT,
-            config = CONFIG,
-            gearRatio = RATIO,
-            simGains = SIM_GAINS,
-        )
+                port = PORT,
+                config = CONFIG,
+                gearRatio = RATIO,
+                simGains = SIM_GAINS,
+            )
+            .addAbsoluteEncoder(ENCODER_ID, encoderConfig = ENCODER_CONFIG)
 
     var setpoint: Angle = 0.deg
         private set
@@ -53,12 +50,11 @@ object Turret : Mechanism {
     }
 
     init {
-        absoluteEncoder.configurator.apply(ENCODER_CONFIG)
         addPeriodic(::periodic)
     }
 
     fun periodic() {
-        motor.periodic()
+        motor.updateInputs()
         Logger.recordOutput("Subsystems/Turret/setpoint", setpoint)
         Logger.recordOutput("Subsystems/Turret/atSetpoint", atSetpoint)
     }

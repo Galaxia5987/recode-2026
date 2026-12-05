@@ -39,7 +39,7 @@ object Spindexer : Mechanism, SpindexerVelocitiesCommandFactory {
     }
 
     private fun periodic() {
-        motor.periodic()
+        motor.updateInputs()
         Logger.recordOutput("Subsystems/Spindexer/setpoint", setpoint)
         Logger.recordOutput("Subsystems/Spindexer/atSetpoint", atSetpoint)
     }

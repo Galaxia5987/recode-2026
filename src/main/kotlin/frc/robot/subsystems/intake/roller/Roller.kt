@@ -44,8 +44,8 @@ object Roller : Mechanism {
     }
 
     private fun periodic() {
-        mainMotor.periodic()
-        auxMotor.periodic()
+        mainMotor.updateInputs()
+        auxMotor.updateInputs()
     }
 
     fun intake(): Command =
