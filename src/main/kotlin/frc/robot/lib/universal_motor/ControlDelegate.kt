@@ -23,8 +23,8 @@ fun interface ControlTarget {
  * request and sends it to the [target]; reading it returns the last value that
  * was assigned (the setpoint).
  *
- * The caller builds the request, so its type, slot, FOC and feedforward stay
- * in the subsystem:
+ * The caller builds the request, so its type, slot, FOC and feedforward stay in
+ * the subsystem:
  * ```
  * private var setpoint: Angle by motor.control(PositionVoltage(0.0).withSlot(1))
  * ...

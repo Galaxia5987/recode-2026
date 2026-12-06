@@ -7,10 +7,9 @@ import org.littletonrobotics.junction.inputs.LoggableInputs
 import org.wpilib.units.measure.Distance
 
 /**
- * Loggable motor inputs. Only the position input that matches [type] is
- * logged: `Position` for [MotorType.ROTATIONAL] and `Distance` for
- * [MotorType.LINEAR]. In replay, a linear motor's [position] is rebuilt from
- * the logged distance.
+ * Loggable motor inputs. Only the position input that matches [type] is logged:
+ * `Position` for [MotorType.ROTATIONAL] and `Distance` for [MotorType.LINEAR].
+ * In replay, a linear motor's [position] is rebuilt from the logged distance.
  *
  * @param type The kind of mechanism the motor drives.
  * @param diameter The wheel/spool diameter, used only by linear motors.

@@ -42,8 +42,8 @@ interface MotorIO {
 
     /**
      * Base class representing the observable inputs from a motor. Logged by
-     * [LoggedMotorInputs], which logs only the position field that matches
-     * the motor's [MotorType].
+     * [LoggedMotorInputs], which logs only the position field that matches the
+     * motor's [MotorType].
      */
     open class MotorInputs {
         /**

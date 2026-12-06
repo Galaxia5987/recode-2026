@@ -8,9 +8,9 @@ import frc.robot.lib.extensions.deg_ps
 import frc.robot.lib.extensions.m
 import frc.robot.lib.universal_motor.ControlTarget
 import frc.robot.lib.universal_motor.LoggedMotorInputs
+import frc.robot.lib.universal_motor.Motor
 import frc.robot.lib.universal_motor.MotorLogConfig
 import frc.robot.lib.universal_motor.MotorType
-import frc.robot.lib.universal_motor.Motor
 import org.wpilib.hardware.bus.CANPort
 
 interface ExtenderIO : ControlTarget {

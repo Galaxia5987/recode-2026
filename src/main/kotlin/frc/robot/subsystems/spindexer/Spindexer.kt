@@ -22,8 +22,7 @@ object Spindexer : Mechanism, SpindexerVelocitiesCommandFactory {
             simGains = SIM_GAINS,
         )
 
-    private var setpoint: AngularVelocity by
-        motor.control(VelocityVoltage(0.0))
+    private var setpoint: AngularVelocity by motor.control(VelocityVoltage(0.0))
 
     val atSetpoint = Trigger {
         motor.inputs.velocity.isNear(setpoint, SETPOINT_TOLERANCE)
