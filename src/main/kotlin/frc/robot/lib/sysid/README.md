@@ -12,7 +12,7 @@ To use `SysIdCommand`, your subsystem must implement the `SysIdable` interface, 
 ```kotlin
 object SysIdTest : Mechanism(), SysIdable {
 
-    private val motor = UniversalTalonFX(0)
+    private val motor = Motor(0)
 
     override val sysidConfig = SysIdMechanismConfig(
         forward = SysIdRoutineConfig(

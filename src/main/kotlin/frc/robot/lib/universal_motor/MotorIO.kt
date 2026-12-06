@@ -3,7 +3,6 @@ package frc.robot.lib.universal_motor
 import com.ctre.phoenix6.configs.TalonFXConfiguration
 import com.ctre.phoenix6.controls.ControlRequest
 import frc.robot.lib.extensions.*
-import org.team5987.annotation.Logged
 import org.wpilib.units.measure.Angle
 import org.wpilib.units.measure.AngularVelocity
 import org.wpilib.units.measure.Current
@@ -42,17 +41,20 @@ interface MotorIO {
     fun resetInputs() {}
 
     /**
-     * Base class representing the observable inputs from a motor. This class
-     * generates the logging class `LoggedMotorInputs`
+     * Base class representing the observable inputs from a motor. Logged by
+     * [LoggedMotorInputs], which logs only the position field that matches
+     * the motor's [MotorType].
      */
-    @Logged
     open class MotorInputs {
-        /** Current position of the motor shaft. */
+        /**
+         * Current position of the mechanism. Logged only for
+         * [MotorType.ROTATIONAL] motors.
+         */
         var position: Angle = 0.deg
 
         /**
-         * Linear distance the motor has moved, accounting for gear ratio and
-         * wheel diameter. If not a linear system will not change
+         * Linear distance the mechanism has moved, accounting for gear ratio
+         * and wheel diameter. Logged only for [MotorType.LINEAR] motors.
          */
         var distance: Distance = 0.m
 

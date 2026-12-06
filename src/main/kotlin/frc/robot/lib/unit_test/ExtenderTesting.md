@@ -1,7 +1,7 @@
 # Subsystem simulation testing
 
 This example uses `Extender`, but the same pattern can be used for any
-subsystem built with `UniversalTalonFX`.
+subsystem built with `Motor`.
 
 ## A basic test
 
@@ -80,7 +80,7 @@ assertTrue(reachedTarget, "Extender did not reach its target in time")
 
 ## Reading simulated motor inputs
 
-`UniversalTalonFX` registers its simulated motor using its CAN ID and CAN bus.
+`Motor` registers its simulated motor using its CAN ID and CAN bus.
 Read it with:
 
 ```kotlin

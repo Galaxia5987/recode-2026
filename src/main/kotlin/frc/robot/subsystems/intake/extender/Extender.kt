@@ -10,6 +10,8 @@ import frc.robot.lib.commands.unaryPlus
 import frc.robot.lib.commands.waitUntil
 import frc.robot.lib.extensions.*
 import frc.robot.lib.universal_motor.LoggedMotorInputs
+import frc.robot.lib.universal_motor.MotorType
+import frc.robot.lib.universal_motor.control
 import org.littletonrobotics.junction.Logger
 import org.wpilib.command3.Command
 import org.wpilib.command3.Mechanism
@@ -27,11 +29,16 @@ object Extender : Mechanism {
             Mode.SIM -> ExtenderIOSim()
             Mode.REPLAY ->
                 object : ExtenderIO {
-                    override val inputs: LoggedMotorInputs = LoggedMotorInputs()
+                    override val inputs: LoggedMotorInputs =
+                        LoggedMotorInputs(
+                            MotorType.LINEAR,
+                            DIAMETER,
+                            GEAR_RATIO,
+                        )
                 }
         }
-    private val voltageOut = VoltageOut(0.0)
-    private val positionVoltage = PositionVoltage(0.0)
+    private var voltage: Voltage by io.control(VoltageOut(0.0))
+    private var position: Angle by io.control(PositionVoltage(0.0))
 
     val atSetpoint = Trigger { io.inputs.distance.isNear(setpoint, TOLERANCE) }
     var setpoint = 0.meters
@@ -53,7 +60,7 @@ object Extender : Mechanism {
                 }
             }
             .whenCanceled {
-                setVoltage(0.volts)
+                voltage = 0.volts
             }
             .withPriority(Command.LOWEST_PRIORITY)
             .named("Subsystems/Extender/Pump")
@@ -63,7 +70,7 @@ object Extender : Mechanism {
                 setpoint = OPEN_POSITION
                 extenderState = ExtenderState.OPEN
 
-                setPosition(OPEN_POSITION_ANGLE)
+                position = OPEN_POSITION_ANGLE
 
                 atSetpoint.waitUntil()
             }
@@ -72,7 +79,7 @@ object Extender : Mechanism {
 
     fun close(): Command =
         this {
-                setVoltage(CLOSING_VOLTAGE)
+                voltage = CLOSING_VOLTAGE
 
                 extenderState = ExtenderState.CLOSE
                 setpoint = 0.meters
@@ -108,16 +115,10 @@ object Extender : Mechanism {
 
     fun stop(): Command =
         this {
-                setVoltage(0.volts)
+                voltage = 0.volts
                 extenderState = ExtenderState.IDLE
             }
             .named("Subsystems/Extender/Stop")
-
-    private fun setPosition(position: Angle) =
-        io.setControl(positionVoltage.withPosition(position))
-
-    private fun setVoltage(voltage: Voltage) =
-        io.setControl(voltageOut.withOutput(voltage))
 
     fun periodic() {
         io.updateInputs()

@@ -22,7 +22,7 @@ This project uses a custom coroutine-based command framework (CommandV3).
 * **Unified State Naming:** Mechanisms must use a single, unified naming convention for target states and completion checks. Always use `setpoint` for the target variable and `atSetpoint` for the boolean completion check. Do not use variations like `isFinished`, `target`, `goalReached`, or `atTarget`.
 * **State Machine Validation:** Scrutinize state machines and logic flows. Ensure there are no dead-ends, that default states are safe, and that transitions handle edge cases (e.g., sensor failures or unexpected inputs).
 
-## 4. Hardware and Motor Configuration (Phoenix 6 / UniversalTalonFX)
+## 4. Hardware and Motor Configuration (Phoenix 6 / `Motor`)
 
 * **Current Limits:** Every motor configuration *must* include explicitly defined current limits (`StatorCurrentLimitEnable`, `SupplyCurrentLimitEnable`, and their respective values). Flag any motor configuration missing these.
 * **Soft Limits:** Mechanisms with physical boundaries (e.g., elevators, arms, wrists) must implement soft limits to prevent self-destruction.
@@ -31,7 +31,7 @@ This project uses a custom coroutine-based command framework (CommandV3).
 * Ensure that feedforward is applied correctly within the control request where applicable.
 
 
-* **UniversalTalonFX Usage:** Ensure initialization leverages the existing `UniversalTalonFX` wrapper properly, utilizing `gearRatio` and `linearSystemWheelDiameter` arguments correctly to prevent manual unit conversion math in the subsystem logic.
+* **Motor Usage:** Ensure initialization leverages the existing `Motor` wrapper properly, utilizing `type` (`MotorType.LINEAR` for linear mechanisms), `gearRatio` and `linearSystemWheelDiameter` arguments correctly to prevent manual unit conversion math in the subsystem logic. Prefer request-backed properties (`var setpoint: Angle by motor.control(PositionVoltage(0.0))`) over storing a request and calling `setControl` by hand.
 
 ## 5. Logging and AdvantageKit
 

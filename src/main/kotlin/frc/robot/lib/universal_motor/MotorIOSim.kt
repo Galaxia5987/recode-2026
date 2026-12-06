@@ -21,6 +21,7 @@ import org.wpilib.units.measure.MomentOfInertia
  * @param config The TalonFX configuration used to build the PID controller.
  * @param gearRatio The gear ratio between motor output and mechanism.
  * @param diameter The wheel/spool diameter for computing linear distance.
+ * @param type The kind of mechanism, which decides the logged position input.
  */
 class MotorIOSim(
     private val motorName: String,
@@ -30,6 +31,7 @@ class MotorIOSim(
     private val simGains: Gains,
     private val gearRatio: Double,
     private val diameter: Distance,
+    private val type: MotorType,
     private val logConfig: MotorLogConfig,
 ) : MotorIO {
     private val gains =
@@ -39,7 +41,7 @@ class MotorIOSim(
             motionMagicConfigs = config.MotionMagic,
         )
 
-    override val inputs = LoggedMotorInputs()
+    override val inputs = LoggedMotorInputs(type, diameter, gearRatio)
     private val profiledPIDController =
         ProfiledPIDController(
             simGains.kP,

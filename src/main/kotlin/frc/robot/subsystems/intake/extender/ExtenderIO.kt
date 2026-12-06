@@ -5,24 +5,28 @@ import com.ctre.phoenix6.controls.ControlRequest
 import frc.robot.lib.createDisableTriggerForCoast
 import frc.robot.lib.extensions.deg
 import frc.robot.lib.extensions.deg_ps
+import frc.robot.lib.extensions.m
+import frc.robot.lib.universal_motor.ControlTarget
 import frc.robot.lib.universal_motor.LoggedMotorInputs
 import frc.robot.lib.universal_motor.MotorLogConfig
-import frc.robot.lib.universal_motor.UniversalTalonFX
+import frc.robot.lib.universal_motor.MotorType
+import frc.robot.lib.universal_motor.Motor
 import org.wpilib.hardware.bus.CANPort
 
-interface ExtenderIO {
+interface ExtenderIO : ControlTarget {
     val inputs: LoggedMotorInputs
 
     fun updateInputs() {}
 
-    fun setControl(request: ControlRequest) {}
+    override fun setControl(request: ControlRequest) {}
 }
 
 open class ExtenderIOReal : ExtenderIO {
 
     protected val motor =
-        UniversalTalonFX(
+        Motor(
             port = PORT,
+            type = MotorType.LINEAR,
             canbus = CANBus(CANPort.CAN_S0),
             config = CONFIG,
             simGains = SIM_GAINS,
@@ -59,6 +63,7 @@ class ExtenderIOSim : ExtenderIOReal() {
 
         if (motor.inputs.position <= 0.deg) {
             motor.inputs.position = 0.deg
+            motor.inputs.distance = 0.m
             motor.inputs.velocity = 0.deg_ps
         }
     }

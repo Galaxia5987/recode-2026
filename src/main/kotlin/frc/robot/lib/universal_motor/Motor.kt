@@ -28,14 +28,17 @@ import org.wpilib.units.measure.MomentOfInertia
  * @param gearRatio The gear ratio between the motor and the mechanism (default
  *   is 1.0).
  * @param linearSystemWheelDiameter The diameter of the wheel or spool for
- *   linear mechanisms.
+ *   linear mechanisms. Required when [type] is [MotorType.LINEAR]; do not pass
+ *   it otherwise.
+ * @param type The kind of mechanism the motor drives. It decides whether the
+ *   motor logs its position as an angle or as a distance.
  *
- * ```
- *        Do Not pass this parameter if the motor does not actuate a linear mechanism (e.g., elevator or a linear intake).
- * ```
+ * Send requests with [setControl], or declare a property backed by a request
+ * with [control] (see [ControlDelegate]).
  */
-class UniversalTalonFX(
+class Motor(
     val port: Int,
+    val type: MotorType = MotorType.ROTATIONAL,
     private val canbus: CANBus = CANBus(CANPort.CAN_S0),
     private val subsystem: String = getFileNameFromStack(),
     private val motorName: String = "motorId $port",
@@ -46,8 +49,12 @@ class UniversalTalonFX(
     private val linearSystemWheelDiameter: Distance = 0.m,
     private val absoluteEncoderOffset: Angle = 0.deg,
     private val logConfig: MotorLogConfig = MotorLogConfig(),
-) {
+) : ControlTarget {
     init {
+        require(type != MotorType.LINEAR || linearSystemWheelDiameter > 0.m) {
+            "$subsystem/$motorName is LINEAR but has no linearSystemWheelDiameter"
+        }
+
         if (CURRENT_MODE == Mode.SIM) {
             allMotorsFromPorts[port to canbus.name] = this
         }
@@ -63,6 +70,7 @@ class UniversalTalonFX(
                 config,
                 gearRatio,
                 linearSystemWheelDiameter,
+                type,
                 absoluteEncoderOffset,
                 logConfig,
             )
@@ -75,6 +83,7 @@ class UniversalTalonFX(
                 simGains,
                 gearRatio,
                 linearSystemWheelDiameter,
+                type,
                 logConfig,
             )
         }
@@ -83,9 +92,10 @@ class UniversalTalonFX(
     /**
      * Sends a control request to the motor (e.g., voltage, velocity, position).
      *
-     * @param control The control request to apply.
+     * @param request The control request to apply.
      */
-    fun setControl(control: ControlRequest) = motorIO.setRequest(control)
+    override fun setControl(request: ControlRequest) =
+        motorIO.setRequest(request)
 
     fun reset(angle: Angle = 0.deg) = motorIO.resetInternalEncoder(angle)
 

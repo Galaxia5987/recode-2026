@@ -6,9 +6,9 @@ import com.ctre.phoenix6.hardware.CANcoder
 import frc.robot.lib.commands.addPeriodic
 import frc.robot.lib.commands.supplierCommand
 import frc.robot.lib.commands.waitUntil
-import frc.robot.lib.extensions.deg
 import frc.robot.lib.extensions.rot
-import frc.robot.lib.universal_motor.UniversalTalonFX
+import frc.robot.lib.universal_motor.Motor
+import frc.robot.lib.universal_motor.control
 import org.littletonrobotics.junction.Logger
 import org.wpilib.command3.Mechanism
 import org.wpilib.command3.Trigger
@@ -17,18 +17,17 @@ import org.wpilib.units.measure.Angle
 
 object Turret : Mechanism {
     private val absoluteEncoder = CANcoder(ENCODER_ID, CANBus(CANPort.CAN_S0))
-    private val motor: UniversalTalonFX =
-        UniversalTalonFX(
+    private val motor: Motor =
+        Motor(
             port = PORT,
             config = CONFIG,
             gearRatio = RATIO,
             simGains = SIM_GAINS,
         )
 
-    var setpoint: Angle = 0.deg
+    var setpoint: Angle by motor.control(PositionVoltage(0.0))
         private set
 
-    val positionVoltage = PositionVoltage(0.0)
     val atSetpoint = Trigger {
         motor.inputs.position.isNear(setpoint, TOLERANCE)
     }
@@ -39,7 +38,6 @@ object Turret : Mechanism {
     val setAngle =
         supplierCommand<Angle> { angle ->
                 setpoint = constraintTurretLimit(angle)
-                motor.setControl(positionVoltage.withPosition(setpoint))
 
                 whenOneShot {
                     atSetpoint.waitUntil()

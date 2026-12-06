@@ -8,7 +8,8 @@ import frc.robot.lib.commands.UnnamedCommand
 import frc.robot.lib.commands.addPeriodic
 import frc.robot.lib.commands.invoke
 import frc.robot.lib.extensions.volts
-import frc.robot.lib.universal_motor.UniversalTalonFX
+import frc.robot.lib.universal_motor.Motor
+import frc.robot.lib.universal_motor.control
 import org.wpilib.command3.Command
 import org.wpilib.command3.Mechanism
 import org.wpilib.hardware.bus.CANPort
@@ -16,14 +17,14 @@ import org.wpilib.units.measure.Voltage
 
 object Roller : Mechanism {
     private val mainMotor =
-        UniversalTalonFX(
+        Motor(
             canbus = CANBus(CANPort.CAN_S0),
             port = MAIN_MOTOR_PORT,
             config = MOTOR_CONFIG,
             logConfig = MOTOR_LOG_CONFIG,
         )
     private val auxMotor =
-        UniversalTalonFX(
+        Motor(
             canbus = CANBus(CANPort.CAN_S0),
             port = AUX_MOTOR_PORT,
             config = MOTOR_CONFIG,
@@ -37,10 +38,10 @@ object Roller : Mechanism {
         addPeriodic(::periodic)
     }
 
-    private val voltageOut = VoltageOut(0.0)
+    private var voltage: Voltage by mainMotor.control(VoltageOut(0.0))
 
-    private fun setVoltage(voltage: Voltage): UnnamedCommand = this {
-        mainMotor.setControl(voltageOut.withOutput(voltage))
+    private fun setVoltage(output: Voltage): UnnamedCommand = this {
+        voltage = output
     }
 
     private fun periodic() {
