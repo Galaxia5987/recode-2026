@@ -70,3 +70,6 @@ infix fun BooleanSupplier.named(reason: String): NamedTrigger =
  */
 infix fun (() -> Boolean).named(reason: String): NamedTrigger =
     NamedTrigger(reason, BooleanSupplier(this))
+
+/** `!trigger` that keeps the name: `!(jammed named "jammed")` is `!jammed`. */
+operator fun NamedTrigger.not(): NamedTrigger = negate()
