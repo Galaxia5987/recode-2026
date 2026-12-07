@@ -22,6 +22,8 @@ import org.wpilib.units.measure.MomentOfInertia
  * @param gearRatio The gear ratio between motor output and mechanism.
  * @param diameter The wheel/spool diameter for computing linear distance.
  * @param type The kind of mechanism, which decides the logged position input.
+ * @param simConstraints Runs after every [updateInputs] with the inputs by
+ *   reference, so it may modify them.
  */
 class MotorIOSim(
     private val motorName: String,
@@ -33,6 +35,7 @@ class MotorIOSim(
     private val diameter: Distance,
     private val type: MotorType,
     private val logConfig: MotorLogConfig,
+    private val simConstraints: (LoggedMotorInputs) -> Unit = {},
 ) : MotorIO {
     private val gains =
         simGains.toNetworkLogged(
@@ -133,5 +136,6 @@ class MotorIOSim(
                     gains.acceleration.value,
                 )
         }
+        simConstraints(inputs)
     }
 }

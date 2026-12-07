@@ -32,6 +32,10 @@ import org.wpilib.units.measure.MomentOfInertia
  *   it otherwise.
  * @param type The kind of mechanism the motor drives. It decides whether the
  *   motor logs its position as an angle or as a distance.
+ * @param simConstraints Runs in simulation only, right after the simulated
+ *   inputs are updated and before they are logged. It receives the inputs by
+ *   reference and may modify them, e.g. to clamp the position to the
+ *   mechanism's physical limits.
  *
  * Send requests with [setControl], or declare a property backed by a request
  * with [control] (see [ControlDelegate]).
@@ -49,6 +53,7 @@ class Motor(
     private val linearSystemWheelDiameter: Distance = 0.m,
     private val absoluteEncoderOffset: Angle = 0.deg,
     private val logConfig: MotorLogConfig = MotorLogConfig(),
+    private val simConstraints: (LoggedMotorInputs) -> Unit = {},
 ) : ControlTarget {
     init {
         require(type != MotorType.LINEAR || linearSystemWheelDiameter > 0.m) {
@@ -85,6 +90,7 @@ class Motor(
                 linearSystemWheelDiameter,
                 type,
                 logConfig,
+                simConstraints,
             )
         }
     val inputs: LoggedMotorInputs = motorIO.inputs
