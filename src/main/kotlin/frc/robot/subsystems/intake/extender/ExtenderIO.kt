@@ -21,7 +21,9 @@ interface ExtenderIO : ControlTarget {
     override fun setControl(request: ControlRequest) {}
 }
 
-open class ExtenderIOReal : ExtenderIO {
+open class ExtenderIOReal(
+    simConstraints: (LoggedMotorInputs) -> Unit = {},
+) : ExtenderIO {
 
     protected val motor =
         Motor(
@@ -39,6 +41,7 @@ open class ExtenderIOReal : ExtenderIO {
                     absoluteEncoder = false,
                     controlRequest = true,
                 ),
+            simConstraints = simConstraints,
         )
 
     init {
@@ -57,14 +60,17 @@ open class ExtenderIOReal : ExtenderIO {
     }
 }
 
-class ExtenderIOSim : ExtenderIOReal() {
-    override fun updateInputs() {
-        super.updateInputs()
-
-        if (motor.inputs.position <= 0.deg) {
-            motor.inputs.position = 0.deg
-            motor.inputs.distance = 0.m
-            motor.inputs.velocity = 0.deg_ps
+/**
+ * Simulated extender. It cannot close past zero, so the simulated inputs are
+ * clamped before they are logged.
+ */
+class ExtenderIOSim :
+    ExtenderIOReal(
+        simConstraints = { inputs ->
+            if (inputs.position <= 0.deg) {
+                inputs.position = 0.deg
+                inputs.distance = 0.m
+                inputs.velocity = 0.deg_ps
+            }
         }
-    }
-}
+    )

@@ -33,6 +33,10 @@ object Hood : Mechanism {
         motor.inputs.position.isNear(setpoint, TOLERANCE)
     }
 
+    init {
+        addPeriodic { motor.periodic() } // refreshes and logs motor.inputs
+    }
+
     val setPosition =
         supplierCommand<Angle> { angle ->
                 setpoint = angle // sends the PositionVoltage request
