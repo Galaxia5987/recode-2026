@@ -67,63 +67,72 @@ operator fun Trigger.get(time: Time) = this.debounce(time)
 
 fun Trigger.debounce(seconds: Time) = this[seconds]
 
-// --- Bindings: any number of commands in one call ---
+// --- Bindings: one or more commands in one call ---
+//
+// Each binding takes `first` plus `vararg rest` so that binding no command at
+// all, `trigger.onTrue()`, is a compile error. On a [Trigger] a single command
+// resolves to the member function; these extensions cover two or more, and any
+// number on a [BooleanSupplier] or lambda.
 
 private inline fun Trigger.bindAll(
-    commands: Array<out Command>,
+    first: Command,
+    rest: Array<out Command>,
     bind: Trigger.(Command) -> Trigger,
-): Trigger = commands.fold(this) { trigger, command -> trigger.bind(command) }
+): Trigger = apply {
+    bind(first)
+    rest.forEach { bind(it) }
+}
 
-fun Trigger.onTrue(vararg commands: Command): Trigger =
-    bindAll(commands) { onTrue(it) }
+fun Trigger.onTrue(first: Command, vararg rest: Command): Trigger =
+    bindAll(first, rest) { onTrue(it) }
 
-fun BooleanSupplier.onTrue(vararg commands: Command): Trigger =
-    toTrigger().onTrue(*commands)
+fun BooleanSupplier.onTrue(first: Command, vararg rest: Command): Trigger =
+    toTrigger().onTrue(first, *rest)
 
-fun (() -> Boolean).onTrue(vararg commands: Command): Trigger =
-    toTrigger().onTrue(*commands)
+fun (() -> Boolean).onTrue(first: Command, vararg rest: Command): Trigger =
+    toTrigger().onTrue(first, *rest)
 
-fun Trigger.onFalse(vararg commands: Command): Trigger =
-    bindAll(commands) { onFalse(it) }
+fun Trigger.onFalse(first: Command, vararg rest: Command): Trigger =
+    bindAll(first, rest) { onFalse(it) }
 
-fun BooleanSupplier.onFalse(vararg commands: Command): Trigger =
-    toTrigger().onFalse(*commands)
+fun BooleanSupplier.onFalse(first: Command, vararg rest: Command): Trigger =
+    toTrigger().onFalse(first, *rest)
 
-fun (() -> Boolean).onFalse(vararg commands: Command): Trigger =
-    toTrigger().onFalse(*commands)
+fun (() -> Boolean).onFalse(first: Command, vararg rest: Command): Trigger =
+    toTrigger().onFalse(first, *rest)
 
-fun Trigger.whileTrue(vararg commands: Command): Trigger =
-    bindAll(commands) { whileTrue(it) }
+fun Trigger.whileTrue(first: Command, vararg rest: Command): Trigger =
+    bindAll(first, rest) { whileTrue(it) }
 
-fun BooleanSupplier.whileTrue(vararg commands: Command): Trigger =
-    toTrigger().whileTrue(*commands)
+fun BooleanSupplier.whileTrue(first: Command, vararg rest: Command): Trigger =
+    toTrigger().whileTrue(first, *rest)
 
-fun (() -> Boolean).whileTrue(vararg commands: Command): Trigger =
-    toTrigger().whileTrue(*commands)
+fun (() -> Boolean).whileTrue(first: Command, vararg rest: Command): Trigger =
+    toTrigger().whileTrue(first, *rest)
 
-fun Trigger.whileFalse(vararg commands: Command): Trigger =
-    bindAll(commands) { whileFalse(it) }
+fun Trigger.whileFalse(first: Command, vararg rest: Command): Trigger =
+    bindAll(first, rest) { whileFalse(it) }
 
-fun BooleanSupplier.whileFalse(vararg commands: Command): Trigger =
-    toTrigger().whileFalse(*commands)
+fun BooleanSupplier.whileFalse(first: Command, vararg rest: Command): Trigger =
+    toTrigger().whileFalse(first, *rest)
 
-fun (() -> Boolean).whileFalse(vararg commands: Command): Trigger =
-    toTrigger().whileFalse(*commands)
+fun (() -> Boolean).whileFalse(first: Command, vararg rest: Command): Trigger =
+    toTrigger().whileFalse(first, *rest)
 
-fun Trigger.toggleOnTrue(vararg commands: Command): Trigger =
-    bindAll(commands) { toggleOnTrue(it) }
+fun Trigger.toggleOnTrue(first: Command, vararg rest: Command): Trigger =
+    bindAll(first, rest) { toggleOnTrue(it) }
 
-fun BooleanSupplier.toggleOnTrue(vararg commands: Command): Trigger =
-    toTrigger().toggleOnTrue(*commands)
+fun BooleanSupplier.toggleOnTrue(first: Command, vararg rest: Command): Trigger =
+    toTrigger().toggleOnTrue(first, *rest)
 
-fun (() -> Boolean).toggleOnTrue(vararg commands: Command): Trigger =
-    toTrigger().toggleOnTrue(*commands)
+fun (() -> Boolean).toggleOnTrue(first: Command, vararg rest: Command): Trigger =
+    toTrigger().toggleOnTrue(first, *rest)
 
-fun Trigger.toggleOnFalse(vararg commands: Command): Trigger =
-    bindAll(commands) { toggleOnFalse(it) }
+fun Trigger.toggleOnFalse(first: Command, vararg rest: Command): Trigger =
+    bindAll(first, rest) { toggleOnFalse(it) }
 
-fun BooleanSupplier.toggleOnFalse(vararg commands: Command): Trigger =
-    toTrigger().toggleOnFalse(*commands)
+fun BooleanSupplier.toggleOnFalse(first: Command, vararg rest: Command): Trigger =
+    toTrigger().toggleOnFalse(first, *rest)
 
-fun (() -> Boolean).toggleOnFalse(vararg commands: Command): Trigger =
-    toTrigger().toggleOnFalse(*commands)
+fun (() -> Boolean).toggleOnFalse(first: Command, vararg rest: Command): Trigger =
+    toTrigger().toggleOnFalse(first, *rest)
