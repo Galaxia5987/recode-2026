@@ -81,13 +81,6 @@ class Robot : LoggedRobot() {
         enableAutoLogOutputFor(this)
 
         LoggedOutputManager
-
-        // TODO: Update when PathPlanner works with CommandsV3
-        //        Scheduler.getDefault()
-        //            .schedule(
-        //                FollowPathCommand.warmupCommand(),
-        //                PathfindingCommand.warmupCommand()
-        //            )
     }
 
     /**
@@ -130,9 +123,7 @@ class Robot : LoggedRobot() {
     /** This function is called once when teleop is enabled. */
     override fun teleopInit() {
         if (::autonomousCommand.isInitialized) {
-            autonomousCommand.raceWith(
-                Command.noRequirements {}.named("CancelAutonomousCommand")
-            ) // TODO: Make this less shitty
+            Scheduler.getDefault().cancel(autonomousCommand)
         }
     }
 
