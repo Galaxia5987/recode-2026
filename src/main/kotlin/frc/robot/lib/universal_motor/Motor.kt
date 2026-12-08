@@ -1,10 +1,14 @@
 package frc.robot.lib.universal_motor
 
 import com.ctre.phoenix6.CANBus
+import com.ctre.phoenix6.configs.CANcoderConfiguration
 import com.ctre.phoenix6.configs.TalonFXConfiguration
 import com.ctre.phoenix6.controls.ControlRequest
+import com.ctre.phoenix6.hardware.CANcoder
+import com.ctre.phoenix6.signals.FeedbackSensorSourceValue
 import frc.robot.CURRENT_MODE
 import frc.robot.lib.Gains
+import frc.robot.lib.InputSource
 import frc.robot.lib.Mode
 import frc.robot.lib.extensions.deg
 import frc.robot.lib.extensions.kg2m
@@ -43,18 +47,22 @@ import org.wpilib.units.measure.MomentOfInertia
 class Motor(
     val port: Int,
     val type: MotorType = MotorType.ROTATIONAL,
-    private val canbus: CANBus = CANBus(CANPort.CAN_S0),
-    private val subsystem: String = getFileNameFromStack(),
+    internal val canbus: CANBus = CANBus(CANPort.CAN_S0),
+    internal val subsystem: String = getFileNameFromStack(),
     private val motorName: String = "motorId $port",
-    private val config: TalonFXConfiguration = TalonFXConfiguration(),
-    private val simGains: Gains = Gains(1.0),
-    private val momentOfInertia: MomentOfInertia = 0.003.kg2m,
-    private val gearRatio: Double = 1.0,
-    private val linearSystemWheelDiameter: Distance = 0.m,
+    config: TalonFXConfiguration = TalonFXConfiguration(),
+    internal val simGains: Gains = Gains(1.0),
+    internal val momentOfInertia: MomentOfInertia = 0.003.kg2m,
+    internal val gearRatio: Double = 1.0,
+    internal val linearSystemWheelDiameter: Distance = 0.m,
     private val absoluteEncoderOffset: Angle = 0.deg,
-    private val logConfig: MotorLogConfig = MotorLogConfig(),
+    internal val logConfig: MotorLogConfig = MotorLogConfig(),
     private val simConstraints: (LoggedMotorInputs) -> Unit = {},
-) : ControlTarget {
+) : ControlTarget, InputSource {
+    /** The configuration currently applied to the motor. */
+    internal var config: TalonFXConfiguration = config
+        private set
+
     init {
         require(type != MotorType.LINEAR || linearSystemWheelDiameter > 0.m) {
             "$subsystem/$motorName is LINEAR but has no linearSystemWheelDiameter"
@@ -95,6 +103,8 @@ class Motor(
         }
     val inputs: LoggedMotorInputs = motorIO.inputs
 
+    private var absoluteEncoder: CANcoder? = null
+
     /**
      * Sends a control request to the motor (e.g., voltage, velocity, position).
      *
@@ -105,16 +115,40 @@ class Motor(
 
     fun reset(angle: Angle = 0.deg) = motorIO.resetInternalEncoder(angle)
 
-    fun periodic() {
+    override fun updateInputs() {
         motorIO.updateInputs()
         Logger.processInputs("Subsystems/$subsystem/$motorName", inputs)
+    }
+
+    fun addAbsoluteEncoder(
+        encoderId: Int,
+        canbus: CANBus = this.canbus,
+        encoderConfig: CANcoderConfiguration,
+        configureMotor: Boolean = true,
+    ) = apply {
+        if (CURRENT_MODE != Mode.REAL) return@apply
+        absoluteEncoder =
+            CANcoder(encoderId, canbus).apply {
+                configurator.apply(encoderConfig)
+            }
+        if (configureMotor) {
+            config.Feedback.FeedbackRemoteSensorID = encoderId
+            config.Feedback.FeedbackSensorSource =
+                FeedbackSensorSourceValue.FusedCANcoder
+            motorIO.applyConfiguration(config)
+        }
     }
 
     fun resetInputs() {
         motorIO.resetInputs()
     }
 
+    /**
+     * Applies [config] and keeps it as the motor's configuration, so later
+     * changes (such as [addAbsoluteEncoder]) build on it.
+     */
     fun applyConfiguration(config: TalonFXConfiguration) {
+        this.config = config
         motorIO.applyConfiguration(config)
     }
 }

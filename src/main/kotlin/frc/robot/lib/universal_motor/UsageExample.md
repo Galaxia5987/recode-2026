@@ -18,31 +18,30 @@ feedforward.
 ## Hood Example (closed-loop, rotational)
 
 ```kotlin
-object Hood : Mechanism {
+object Hood : LoggedMechanism() {
     private val motor =
         Motor(
-            port = PORT,
-            config = CONFIG,
-            gearRatio = GEAR_RATIO,
-            simGains = SIM_GAINS,
-        )
+                port = PORT,
+                config = CONFIG,
+                gearRatio = GEAR_RATIO,
+                simGains = SIM_GAINS,
+            )
+            .register() // refreshes and logs motor.inputs every loop
 
+    // Sends the PositionVoltage request when assigned, logged as "setpoint".
     private var setpoint: Angle by motor.control(PositionVoltage(0.deg))
 
-    val atSetpoint = Trigger {
+    // A Boolean output is a Trigger, logged as "atSetpoint".
+    val atSetpoint by output {
         motor.inputs.position.isNear(setpoint, TOLERANCE)
-    }
-
-    init {
-        addPeriodic { motor.periodic() } // refreshes and logs motor.inputs
     }
 
     val setPosition =
         supplierCommand<Angle> { angle ->
-                setpoint = angle // sends the PositionVoltage request
+                setpoint = angle
                 whenOneShot { atSetpoint.waitUntil() }
             }
-            .named("Subsystems/Hood/setPosition")
+            .withMechanismName("setPosition")
 }
 ```
 

@@ -5,7 +5,6 @@ import com.ctre.phoenix6.configs.CANcoderConfiguration
 import com.ctre.phoenix6.configs.FeedbackConfigs
 import com.ctre.phoenix6.configs.MotorOutputConfigs
 import com.ctre.phoenix6.configs.TalonFXConfiguration
-import com.ctre.phoenix6.signals.FeedbackSensorSourceValue
 import com.ctre.phoenix6.signals.InvertedValue
 import com.ctre.phoenix6.signals.NeutralModeValue
 import com.ctre.phoenix6.signals.SensorDirectionValue
@@ -43,8 +42,6 @@ val CONFIG =
             FeedbackConfigs().apply {
                 RotorToSensorRatio = GEAR_RATIO
                 SensorToMechanismRatio = ENCODER_GEAR_RATIO
-                FeedbackRemoteSensorID = ENCODER_ID
-                FeedbackSensorSource = FeedbackSensorSourceValue.FusedCANcoder
             }
     }
 val ABSOLUTE_ENCODER_OFFSET = 0.0
