@@ -6,12 +6,13 @@ import frc.robot.lib.commands.waitUntil
 import frc.robot.lib.extensions.deg
 import frc.robot.lib.logged_output.LoggedMechanism
 import frc.robot.lib.logged_output.output
-import frc.robot.lib.universal_motor.UniversalTalonFX
+import frc.robot.lib.universal_motor.Motor
+import frc.robot.lib.universal_motor.control
 import org.wpilib.units.measure.Angle
 
 object Hood : LoggedMechanism() {
     private val motor =
-        UniversalTalonFX(
+        Motor(
                 port = PORT,
                 canbus = CANBUS,
                 config = CONFIG,
@@ -22,9 +23,7 @@ object Hood : LoggedMechanism() {
             .addAbsoluteEncoder(ENCODER_ID, CANBUS, ENCODER_CONFIG)
             .register()
 
-    private var positionRequest = PositionVoltage(0.deg)
-
-    private var setpoint: Angle by output(0.deg)
+    private var setpoint: Angle by motor.control(PositionVoltage(0.deg))
 
     private val setpointError: Angle by output {
         setpoint - motor.inputs.position
@@ -37,7 +36,6 @@ object Hood : LoggedMechanism() {
     val setPosition =
         supplierCommand<Angle> { angle ->
                 setpoint = angle
-                motor.setControl(positionRequest.withPosition(setpoint))
 
                 whenOneShot { atSetpoint.waitUntil() }
             }

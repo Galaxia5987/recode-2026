@@ -4,17 +4,17 @@ import com.ctre.phoenix6.CANBus
 import com.ctre.phoenix6.controls.VelocityVoltage
 import frc.robot.lib.commands.invoke
 import frc.robot.lib.commands.waitUntil
-import frc.robot.lib.extensions.rps
 import frc.robot.lib.logged_output.LoggedMechanism
 import frc.robot.lib.logged_output.output
-import frc.robot.lib.universal_motor.UniversalTalonFX
+import frc.robot.lib.universal_motor.Motor
+import frc.robot.lib.universal_motor.control
 import org.wpilib.command3.Trigger
 import org.wpilib.hardware.bus.CANPort
 import org.wpilib.units.measure.AngularVelocity
 
 object PreShooter : LoggedMechanism(), PreShooterVelocityCommandFactory {
     val motor =
-        UniversalTalonFX(
+        Motor(
                 canbus = CANBus(CANPort.CAN_S0),
                 port = PORT,
                 gearRatio = GEAR_RATIO,
@@ -24,7 +24,8 @@ object PreShooter : LoggedMechanism(), PreShooterVelocityCommandFactory {
             )
             .register()
 
-    private var setpoint: AngularVelocity by output(0.0.rps)
+    private var setpoint: AngularVelocity by motor.control(VelocityVoltage(0.0))
+
     val atSetpoint: Trigger by
         output(
             Trigger {
@@ -32,11 +33,8 @@ object PreShooter : LoggedMechanism(), PreShooterVelocityCommandFactory {
             }
         )
 
-    private val velocityVoltage = VelocityVoltage(0.0)
-
     override fun setTarget(value: PreShooterVelocity) = this {
         setpoint = value.velocity
-        motor.setControl(velocityVoltage.withVelocity(value.velocity))
         atSetpoint.waitUntil()
     }
 }

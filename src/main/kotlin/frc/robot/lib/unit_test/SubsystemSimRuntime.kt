@@ -3,7 +3,7 @@ package frc.robot.lib.unit_test
 import frc.robot.lib.extensions.get
 import frc.robot.lib.extensions.sec
 import frc.robot.lib.universal_motor.LoggedMotorInputs
-import frc.robot.lib.universal_motor.UniversalTalonFX
+import frc.robot.lib.universal_motor.Motor
 import org.junit.jupiter.api.AfterEach
 import org.wpilib.command3.Command
 import org.wpilib.command3.Scheduler
@@ -14,7 +14,7 @@ import org.wpilib.units.measure.Time
 
 private const val PERIODIC_TIME: Double = 0.02
 
-val allMotorsFromPorts = hashMapOf<Pair<Int, String>, UniversalTalonFX>()
+val allMotorsFromPorts = hashMapOf<Pair<Int, String>, Motor>()
 
 fun getInputs(port: Int, canbus: String = "rio"): LoggedMotorInputs =
     allMotorsFromPorts[port to canbus]!!.inputs

@@ -1,5 +1,6 @@
 package frc.robot.lib.logged_output
 
+import com.ctre.phoenix6.controls.ControlRequest
 import com.ctre.phoenix6.controls.Follower
 import com.ctre.phoenix6.signals.MotorAlignmentValue
 import frc.robot.lib.InputSource
@@ -9,7 +10,8 @@ import frc.robot.lib.commands.addPeriodic
 import frc.robot.lib.extensions.PeriodicDelegate
 import frc.robot.lib.extensions.log
 import frc.robot.lib.extensions.periodic
-import frc.robot.lib.universal_motor.UniversalTalonFX
+import frc.robot.lib.universal_motor.ControlDelegate
+import frc.robot.lib.universal_motor.Motor
 import kotlin.properties.ReadOnlyProperty
 import kotlin.reflect.KProperty
 import org.wpilib.command3.Command
@@ -73,6 +75,18 @@ abstract class LoggedMechanism : Mechanism, OutputRecorder {
     }
 
     /**
+     * Logs a control delegate (`by motor.control(...)`) under the property's
+     * name: the last value assigned, i.e. the setpoint.
+     */
+    protected operator fun <R : ControlRequest, T> ControlDelegate<R, T>
+        .provideDelegate(
+        thisRef: LoggedMechanism,
+        property: KProperty<*>,
+    ) = also {
+        registerOutput(property.name) { it.getValue(thisRef, property) }
+    }
+
+    /**
      * Creates a motor that follows [leader], on the leader's CAN bus and with
      * its configuration, gear ratio and log settings. The follower is
      * registered, so its inputs are logged.
@@ -85,12 +99,13 @@ abstract class LoggedMechanism : Mechanism, OutputRecorder {
      * @return The follower, in case the mechanism needs its inputs.
      */
     protected fun addFollower(
-        leader: UniversalTalonFX,
+        leader: Motor,
         followerId: Int,
         alignment: MotorAlignmentValue = MotorAlignmentValue.Aligned,
-    ): UniversalTalonFX =
-        UniversalTalonFX(
+    ): Motor =
+        Motor(
                 port = followerId,
+                type = leader.type,
                 canbus = leader.canbus,
                 subsystem = leader.subsystem,
                 config = leader.config,

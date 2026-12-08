@@ -4,6 +4,7 @@
 
 package frc.robot.lib.state_machine
 
+import frc.robot.lib.commands.NamedTrigger
 import frc.robot.lib.commands.schedule
 import java.util.function.BooleanSupplier
 import kotlin.reflect.KClass
@@ -63,7 +64,16 @@ class StateMachine<E : Enum<E>>(
             // loop.
             coroutine.yield()
             // A forced transition requested during the yield takes precedence.
-            state = forcedState?.also { forcedState = null } ?: next
+            val transition =
+                forcedState?.also { forcedState = null }?.let(::forced) ?: next
+            val nextState = transition.target()
+            if (log) {
+                Logger.recordOutput(
+                    "States/$name/lastTransition",
+                    "${state.enumVal} -> ${nextState.enumVal} (${transition.reason})",
+                )
+            }
+            state = nextState
         }
     }
 
@@ -79,18 +89,24 @@ class StateMachine<E : Enum<E>>(
         activeState = null
     }
 
-    /** Blocks until the current state should be left, and returns the next. */
-    private fun awaitNextState(state: State, coroutine: Coroutine): State {
+    private fun forced(target: State) =
+        Transition({ target }, { true }, "forced")
+
+    /**
+     * Blocks until the current state should be left, and returns the transition
+     * that fired.
+     */
+    private fun awaitNextState(state: State, coroutine: Coroutine): Transition {
         while (true) {
             forcedState?.let {
                 forcedState = null
-                return it
+                return forced(it)
             }
 
             state.transitions
                 .firstOrNull { it.shouldTransition() }
                 ?.let {
-                    return it.target()
+                    return it
                 }
 
             if (!coroutine.scheduler().isRunning(state.command)) {
@@ -136,9 +152,11 @@ class StateMachine<E : Enum<E>>(
             completions.add(Transition(next, condition))
         }
 
-        fun nextStateOnComplete(): State? =
-            completions.firstOrNull { it.shouldTransition() }?.target()
-                ?: defaultNextState?.invoke()
+        fun nextStateOnComplete(): Transition? =
+            completions.firstOrNull { it.shouldTransition() }
+                ?: defaultNextState?.let {
+                    Transition(it, { true }, "onComplete")
+                }
 
         fun onEnter(callback: Runnable) {
             enterCallbacks.add(callback)
@@ -149,9 +167,15 @@ class StateMachine<E : Enum<E>>(
         }
     }
 
+    /**
+     * [reason] is shown in the transition log. It defaults to the condition's
+     * name when the condition is a [NamedTrigger].
+     */
     inner class Transition(
         val target: () -> State,
         val condition: BooleanSupplier,
+        val reason: String =
+            (condition as? NamedTrigger)?.reason ?: "unnamed condition",
     ) {
         fun shouldTransition(): Boolean = condition.asBoolean
     }
@@ -311,7 +335,10 @@ abstract class StateMachineCompanion<T : Enum<T>>(
         init: StateMachine<T>.() -> Unit
     ): StateMachine<T>.() -> Unit = init
 
-    fun trigger(state: T) = Trigger { state == this.state }
+    fun trigger(state: T) =
+        NamedTrigger("${stateClass.simpleName} == $state") {
+            state == this.state
+        }
 
     /**
      * Moves the running machine to [state]; see [StateMachine.forceTransition].

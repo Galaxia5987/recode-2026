@@ -11,6 +11,8 @@ import frc.robot.lib.extensions.*
 import frc.robot.lib.logged_output.LoggedMechanism
 import frc.robot.lib.logged_output.output
 import frc.robot.lib.universal_motor.LoggedMotorInputs
+import frc.robot.lib.universal_motor.MotorType
+import frc.robot.lib.universal_motor.control
 import org.wpilib.command3.Command
 import org.wpilib.command3.Trigger
 import org.wpilib.math.filter.LinearFilter
@@ -27,11 +29,16 @@ object Extender : LoggedMechanism() {
             Mode.SIM -> ExtenderIOSim()
             Mode.REPLAY ->
                 object : ExtenderIO {
-                    override val inputs: LoggedMotorInputs = LoggedMotorInputs()
+                    override val inputs: LoggedMotorInputs =
+                        LoggedMotorInputs(
+                            MotorType.LINEAR,
+                            DIAMETER,
+                            GEAR_RATIO,
+                        )
                 }
         }
-    private val voltageOut = VoltageOut(0.0)
-    private val positionVoltage = PositionVoltage(0.0)
+    private var voltage: Voltage by io.control(VoltageOut(0.0))
+    private var position: Angle by io.control(PositionVoltage(0.0))
 
     var setpoint: Distance by output(0.meters)
         private set
@@ -51,7 +58,7 @@ object Extender : LoggedMechanism() {
                 }
             }
             .whenCanceled {
-                setVoltage(0.volts)
+                voltage = 0.volts
             }
             .withPriority(Command.LOWEST_PRIORITY)
             .withMechanismName("Pump")
@@ -61,7 +68,7 @@ object Extender : LoggedMechanism() {
                 setpoint = OPEN_POSITION
                 extenderState = ExtenderState.OPEN
 
-                setPosition(OPEN_POSITION_ANGLE)
+                position = OPEN_POSITION_ANGLE
 
                 atSetpoint.waitUntil()
             }
@@ -70,7 +77,7 @@ object Extender : LoggedMechanism() {
 
     fun close(): Command =
         this {
-                setVoltage(CLOSING_VOLTAGE)
+                voltage = CLOSING_VOLTAGE
 
                 extenderState = ExtenderState.CLOSE
                 setpoint = 0.meters
@@ -103,16 +110,10 @@ object Extender : LoggedMechanism() {
 
     fun stop(): Command =
         this {
-                setVoltage(0.volts)
+                voltage = 0.volts
                 extenderState = ExtenderState.IDLE
             }
             .withMechanismName("Stop")
-
-    private fun setPosition(position: Angle) =
-        io.setControl(positionVoltage.withPosition(position))
-
-    private fun setVoltage(voltage: Voltage) =
-        io.setControl(voltageOut.withOutput(voltage))
 
     override fun periodic() {
         io.updateInputs()

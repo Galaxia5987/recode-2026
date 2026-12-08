@@ -1,71 +1,83 @@
-# Universal Motor Subsystem Examples
+# Motor Subsystem Examples
 
-This document demonstrates how to create subsystems using the `UniversalMotor` class.
+This document shows how to create subsystems using the `Motor` class.
+
+A `Motor` has a `type` (`MotorType.ROTATIONAL` by default, or
+`MotorType.LINEAR`). Rotational motors log their position as an angle
+(`Position`); linear motors log it as a distance (`Distance`) and must be given
+a `linearSystemWheelDiameter`.
+
+Requests can be sent with `motor.setControl(request)`, or through a property
+backed by a request with `motor.control(request)`. Assigning the property fills
+in the request and sends it; reading it returns the last assigned value. The
+subsystem still builds the request, so it chooses the type, slot, FOC and
+feedforward.
 
 ---
 
-## Elevator Example
-
-The `Elevator` subsystem uses a `UniversalMotor` with a diameter and gear ratio to control position using closed-loop feedback:
+## Hood Example (closed-loop, rotational)
 
 ```kotlin
-private const val GEAR_RATIO = 1 / 10.0
-private val DIAMETER = 0.06.meters
+object Hood : LoggedMechanism() {
+    private val motor =
+        Motor(
+                port = PORT,
+                config = CONFIG,
+                gearRatio = GEAR_RATIO,
+                simGains = SIM_GAINS,
+            )
+            .register() // refreshes and logs motor.inputs every loop
 
-class Elevator : SubsystemBase() {
-    @AutoLogOutput
-    private var setPoint: Distance = m.zero()
+    // Sends the PositionVoltage request when assigned, logged as "setpoint".
+    private var setpoint: Angle by motor.control(PositionVoltage(0.deg))
 
-    private val motor = UniversalMotor(
-        port = 11,
-        momentOfInertia = (0.003).kilogramSquareMeters,
-        config = TalonFXConfiguration().withSlot0(
-            Slot0Configs().withKP(3.0)
-        ),
+    // A Boolean output is a Trigger, logged as "atSetpoint".
+    val atSetpoint by output {
+        motor.inputs.position.isNear(setpoint, TOLERANCE)
+    }
+
+    val setPosition =
+        supplierCommand<Angle> { angle ->
+                setpoint = angle
+                whenOneShot { atSetpoint.waitUntil() }
+            }
+            .withMechanismName("setPosition")
+}
+```
+
+## Extender Example (linear)
+
+```kotlin
+private val motor =
+    Motor(
+        port = PORT,
+        type = MotorType.LINEAR,
+        config = CONFIG,
         gearRatio = GEAR_RATIO,
-        diameter = DIAMETER
+        linearSystemWheelDiameter = DIAMETER,
     )
 
-    private val positionRequest = PositionVoltage(0.0)
-
-    fun setPosition(position: Distance): Command = this.runOnce {
-        setPoint = position
-        motor.setControl(positionRequest.withPosition(position.toAngle(DIAMETER, GEAR_RATIO)))
-    }
-
-    override fun periodic() {
-        motor.updateInputs()
-        Logger.processInputs("Elevator", motor.inputs)
-    }
-}
+val atSetpoint = Trigger { motor.inputs.distance.isNear(setpoint, TOLERANCE) }
 ```
 
-## Gripper Example
-
-The `Gripper` subsystem uses a `UniversalMotor` in order to control the voltage:
+## Roller Example (open-loop)
 
 ```kotlin
-private val GRIPPER_INTAKE_VOLTAGE = 3.0.volts
+object Roller : Mechanism {
+    private val motor = Motor(port = PORT, config = CONFIG)
 
-class Gripper : SubsystemBase() {
-    private val motor = UniversalMotor(
-        port = 0,
-        momentOfInertia = (0.003).kilogramSquareMeters,
-    )
+    private var voltage: Voltage by motor.control(VoltageOut(0.0))
 
-    private val voltageRequest = VoltageOut(0.0)
+    fun intake(): Command = this { voltage = INTAKE_VOLTAGE }.named("Roller/intake")
 
-    private fun setVoltage(voltage: Voltage): Command = this.runOnce {
-        motor.setControl(voltageRequest.withOutput(voltage))
-    }
-
-    fun intake(): Command = setVoltage(GRIPPER_INTAKE_VOLTAGE)
-    fun outtake(): Command = setVoltage(-GRIPPER_INTAKE_VOLTAGE)
-    fun stop(): Command = setVoltage(volts.zero())
-
-    override fun periodic() {
-        motor.updateInputs()
-    }
+    fun stop(): Command = this { voltage = 0.volts }.named("Roller/stop")
 }
 ```
 
+For request types without a dedicated `control` overload, pass the value type
+and how to fill in the request:
+
+```kotlin
+private var output: Double by
+    motor.control(DutyCycleOut(0.0).withEnableFOC(true), 0.0) { withOutput(it) }
+```

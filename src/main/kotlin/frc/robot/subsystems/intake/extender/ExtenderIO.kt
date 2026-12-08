@@ -5,24 +5,29 @@ import com.ctre.phoenix6.controls.ControlRequest
 import frc.robot.lib.createDisableTriggerForCoast
 import frc.robot.lib.extensions.deg
 import frc.robot.lib.extensions.deg_ps
+import frc.robot.lib.extensions.m
+import frc.robot.lib.universal_motor.ControlTarget
 import frc.robot.lib.universal_motor.LoggedMotorInputs
+import frc.robot.lib.universal_motor.Motor
 import frc.robot.lib.universal_motor.MotorLogConfig
-import frc.robot.lib.universal_motor.UniversalTalonFX
+import frc.robot.lib.universal_motor.MotorType
 import org.wpilib.hardware.bus.CANPort
 
-interface ExtenderIO {
+interface ExtenderIO : ControlTarget {
     val inputs: LoggedMotorInputs
 
     fun updateInputs() {}
 
-    fun setControl(request: ControlRequest) {}
+    override fun setControl(request: ControlRequest) {}
 }
 
-open class ExtenderIOReal : ExtenderIO {
+open class ExtenderIOReal(simConstraints: (LoggedMotorInputs) -> Unit = {}) :
+    ExtenderIO {
 
     protected val motor =
-        UniversalTalonFX(
+        Motor(
             port = PORT,
+            type = MotorType.LINEAR,
             canbus = CANBus(CANPort.CAN_S0),
             config = CONFIG,
             simGains = SIM_GAINS,
@@ -35,6 +40,7 @@ open class ExtenderIOReal : ExtenderIO {
                     absoluteEncoder = false,
                     controlRequest = true,
                 ),
+            simConstraints = simConstraints,
         )
 
     init {
@@ -53,13 +59,17 @@ open class ExtenderIOReal : ExtenderIO {
     }
 }
 
-class ExtenderIOSim : ExtenderIOReal() {
-    override fun updateInputs() {
-        super.updateInputs()
-
-        if (motor.inputs.position <= 0.deg) {
-            motor.inputs.position = 0.deg
-            motor.inputs.velocity = 0.deg_ps
+/**
+ * Simulated extender. It cannot close past zero, so the simulated inputs are
+ * clamped before they are logged.
+ */
+class ExtenderIOSim :
+    ExtenderIOReal(
+        simConstraints = { inputs ->
+            if (inputs.position <= 0.deg) {
+                inputs.position = 0.deg
+                inputs.distance = 0.m
+                inputs.velocity = 0.deg_ps
+            }
         }
-    }
-}
+    )
