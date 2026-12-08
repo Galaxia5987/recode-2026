@@ -24,26 +24,18 @@ object Flywheel : LoggedMechanism() {
             )
             .register()
 
-    val auxMotor1 =
-        UniversalTalonFX(
-                canbus = CANBus(CANPort.CAN_S0),
-                port = FIRST_AUX_MOTOR_PORT,
-                config = MOTOR_CONFIG,
-                gearRatio = GEAR_RATIO,
-                logConfig = MOTOR_LOG_CONFIG,
-            )
-            .follow(mainMotor, MotorAlignmentValue.Opposed)
-            .register()
-    val auxMotor2 =
-        UniversalTalonFX(
-                canbus = CANBus(CANPort.CAN_S0),
-                port = SECOND_AUX_MOTOR_PORT,
-                config = MOTOR_CONFIG,
-                gearRatio = GEAR_RATIO,
-                logConfig = MOTOR_LOG_CONFIG,
-            )
-            .follow(mainMotor, MotorAlignmentValue.Aligned)
-            .register()
+    init {
+        addFollower(
+            mainMotor,
+            FIRST_AUX_MOTOR_PORT,
+            MotorAlignmentValue.Opposed,
+        )
+        addFollower(
+            mainMotor,
+            SECOND_AUX_MOTOR_PORT,
+            MotorAlignmentValue.Aligned,
+        )
+    }
 
     var setpoint: AngularVelocity by output(0.rps)
     val atSetpoint: Trigger by

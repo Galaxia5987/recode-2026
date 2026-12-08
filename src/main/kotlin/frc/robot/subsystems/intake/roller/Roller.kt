@@ -21,15 +21,10 @@ object Roller : LoggedMechanism() {
                 logConfig = MOTOR_LOG_CONFIG,
             )
             .register()
-    private val auxMotor =
-        UniversalTalonFX(
-                canbus = CANBus(CANPort.CAN_S0),
-                port = AUX_MOTOR_PORT,
-                config = MOTOR_CONFIG,
-                logConfig = MOTOR_LOG_CONFIG,
-            )
-            .follow(mainMotor, MotorAlignmentValue.Opposed)
-            .register()
+
+    init {
+        addFollower(mainMotor, AUX_MOTOR_PORT, MotorAlignmentValue.Opposed)
+    }
 
     private val voltageOut = VoltageOut(0.0)
 

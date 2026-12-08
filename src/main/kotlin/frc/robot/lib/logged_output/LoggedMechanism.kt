@@ -1,5 +1,7 @@
 package frc.robot.lib.logged_output
 
+import com.ctre.phoenix6.controls.Follower
+import com.ctre.phoenix6.signals.MotorAlignmentValue
 import frc.robot.lib.InputSource
 import frc.robot.lib.commands.SupplierCommand
 import frc.robot.lib.commands.UnnamedCommand
@@ -7,6 +9,7 @@ import frc.robot.lib.commands.addPeriodic
 import frc.robot.lib.extensions.PeriodicDelegate
 import frc.robot.lib.extensions.log
 import frc.robot.lib.extensions.periodic
+import frc.robot.lib.universal_motor.UniversalTalonFX
 import kotlin.properties.ReadOnlyProperty
 import kotlin.reflect.KProperty
 import kotlin.reflect.KProperty0
@@ -69,6 +72,37 @@ abstract class LoggedMechanism : Mechanism {
         registerOutput(key ?: property.name) { trigger }
         return ReadOnlyProperty { _, _ -> trigger }
     }
+
+    /**
+     * Creates a motor that follows [leader], on the leader's CAN bus and with
+     * its configuration, gear ratio and log settings. The follower is
+     * registered, so its inputs are logged.
+     *
+     * In simulation each motor is simulated separately, so a follower does not
+     * move with its leader.
+     *
+     * @param alignment [MotorAlignmentValue.Opposed] if the follower spins
+     *   opposite to the leader.
+     * @return The follower, in case the mechanism needs its inputs.
+     */
+    protected fun addFollower(
+        leader: UniversalTalonFX,
+        followerId: Int,
+        alignment: MotorAlignmentValue = MotorAlignmentValue.Aligned,
+    ): UniversalTalonFX =
+        UniversalTalonFX(
+                port = followerId,
+                canbus = leader.canbus,
+                subsystem = leader.subsystem,
+                config = leader.config,
+                simGains = leader.simGains,
+                momentOfInertia = leader.momentOfInertia,
+                gearRatio = leader.gearRatio,
+                linearSystemWheelDiameter = leader.linearSystemWheelDiameter,
+                logConfig = leader.logConfig,
+            )
+            .apply { setControl(Follower(leader.port, alignment)) }
+            .register()
 
     protected fun registerOutput(key: String, value: () -> Any?) {
         _outputs["$logPath/$key"] = value
