@@ -8,7 +8,6 @@ import frc.robot.lib.logged_output.LoggedMechanism
 import frc.robot.lib.logged_output.output
 import frc.robot.lib.universal_motor.Motor
 import frc.robot.lib.universal_motor.control
-import org.wpilib.command3.Trigger
 import org.wpilib.units.measure.Angle
 
 object Turret : LoggedMechanism() {
@@ -25,8 +24,9 @@ object Turret : LoggedMechanism() {
     var setpoint: Angle by motor.control(PositionVoltage(0.0))
         private set
 
-    val atSetpoint: Trigger by
-        output(Trigger { motor.inputs.position.isNear(setpoint, TOLERANCE) })
+    val atSetpoint by output {
+        motor.inputs.position.isNear(setpoint, TOLERANCE)
+    }
 
     val motorPosition: Angle
         get() = motor.inputs.position

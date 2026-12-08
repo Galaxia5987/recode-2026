@@ -9,7 +9,6 @@ import frc.robot.lib.extensions.rps
 import frc.robot.lib.logged_output.LoggedMechanism
 import frc.robot.lib.logged_output.output
 import frc.robot.lib.universal_motor.Motor
-import org.wpilib.command3.Trigger
 import org.wpilib.hardware.bus.CANPort
 import org.wpilib.units.measure.AngularVelocity
 
@@ -38,10 +37,9 @@ object Flywheel : LoggedMechanism() {
     }
 
     var setpoint: AngularVelocity by output(0.rps)
-    val atSetpoint: Trigger by
-        output(
-            Trigger { mainMotor.inputs.velocity.isNear(setpoint, TOLERANCE) }
-        )
+    val atSetpoint by output {
+        mainMotor.inputs.velocity.isNear(setpoint, TOLERANCE)
+    }
 
     private val setpointError: AngularVelocity by output {
         setpoint - mainMotor.inputs.velocity

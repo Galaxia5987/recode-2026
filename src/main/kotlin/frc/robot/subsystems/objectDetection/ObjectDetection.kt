@@ -1,14 +1,12 @@
 package frc.robot.subsystems.objectDetection
 
 import frc.robot.lib.BetterPoseEstimator
-import frc.robot.lib.commands.addPeriodic
 import frc.robot.lib.extensions.deg
 import frc.robot.lib.extensions.mm
 import frc.robot.lib.extensions.toPose3d
 import frc.robot.lib.extensions.toTransform
+import frc.robot.lib.logged_output.LoggedMechanism
 import kotlin.jvm.optionals.getOrNull
-import org.littletonrobotics.junction.Logger
-import org.wpilib.command3.Mechanism
 import org.wpilib.math.geometry.Pose3d
 import org.wpilib.math.geometry.Rotation3d
 import org.wpilib.math.geometry.Transform3d
@@ -36,8 +34,7 @@ data class DetectedObject(
         get() = robotRelative.norm
 }
 
-object ObjectDetection : Mechanism {
-    private const val LOG_PREFIX = "Subsystems/ObjectDetection"
+object ObjectDetection : LoggedMechanism() {
     private const val MAX_RESULT_AGE_SECONDS = 0.25
     private const val MATCH_RADIUS_METERS = 0.3
     private const val LOST_TIMEOUT_SECONDS = 0.5
@@ -73,26 +70,22 @@ object ObjectDetection : Mechanism {
     var target: DetectedObject? = null
         private set
 
-    init {
-        addPeriodic(::periodic)
-    }
-
     fun clearTarget() {
         target = null
     }
 
-    private fun periodic() {
+    override fun periodic() {
         val connected = cameraRelativePoses.topic.exists()
         disconnectedAlert.set(!connected)
         objects = if (connected) readObjects() else emptyList()
         target = nextTarget(target)
 
-        Logger.recordOutput(
-            "$LOG_PREFIX/Objects",
+        recordOutput(
+            "Objects",
             *objects.map { it.fieldPosition.toPose3d() }.toTypedArray(),
         )
-        Logger.recordOutput(
-            "$LOG_PREFIX/Target",
+        recordOutput(
+            "Target",
             *listOfNotNull(target?.fieldPosition?.toPose3d()).toTypedArray(),
         )
     }
