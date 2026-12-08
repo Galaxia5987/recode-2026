@@ -169,35 +169,7 @@ public class Drive implements Mechanism {
         // Start odometry thread
         PhoenixOdometryThread.getInstance().start();
 
-        // Configure AutoBuilder for PathPlanner
-        configureAutoBuilder();
-
         MechanismExtensionsKt.addPeriodic(this, this::periodic);
-    }
-
-    private void configureAutoBuilder() {
-        // TODO: Pathplanner currently doesn't support CommandsV3
-        /*
-        AutoBuilder.configure(
-                () -> {
-                    if (AutoCommandsKt.getUseOdometryOnlyInAuto()) {
-                        return getOdometryPose();
-                    }
-
-                    return getPose();
-                },
-                this::resetOdometry,
-                () -> chassisSpeeds,
-                this::runVelocity,
-                new PPHolonomicDriveController(
-                        TunerConstants.autonomousTranslationPID,
-                        TunerConstants.autonomousRotationPID),
-                PP_CONFIG,
-                () ->
-                        MatchState.getAlliance().isPresent()
-                                && MatchState.getAlliance().get() == Alliance.RED,
-                this);
-         */
     }
 
     private final TuneablePIDController xController =

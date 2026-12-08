@@ -75,6 +75,7 @@ open class VisionIOPhotonVision(
                                 .average(),
                         )
                 } else {
+                    // TODO: Maybe use photon pose estimator with heading data?
                     val target = result.targets[0]
                     val tagPose = APRILTAG_LAYOUT.getTagPose(target.fiducialId)
                     if (tagPose.isPresent) {
