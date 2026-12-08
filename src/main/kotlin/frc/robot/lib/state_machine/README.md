@@ -65,7 +65,7 @@ Unless the machine is created with `log = false`, it records:
 - `States/<name>/state`: the current state.
 - `States/<name>/lastTransition`: the last transition taken and why, with the
   value of each operand at the moment it fired, for example
-  `IDLE -> SHOOT (ready: (has ball (true) && false))`.
+  `IDLE -> SHOOT (ready: (has ball (true) && true))`.
 
 The reason comes from the transition's condition when it is a `NamedTrigger`
 (in `frc.robot.lib.commands`). Other conditions show as `unnamed condition`,

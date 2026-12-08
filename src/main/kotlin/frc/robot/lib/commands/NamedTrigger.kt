@@ -57,16 +57,22 @@ private constructor(
      */
     fun explain(): String =
         when {
-            label == null -> formula { it.operand() }
+            label == null -> operand()
             node is Node.Leaf -> label
             else -> "$label: ${formula { it.operand() }}"
         }
 
-    /** How this trigger reads inside a bigger expression. */
+    /**
+     * How this trigger reads inside a bigger expression. An unnamed filter
+     * shows its own output next to its description, `has piece (true) (rising
+     * edge: false)`, since it can differ from its input's value.
+     */
     private fun operand(): String =
         when {
             label != null -> "$label ($asBoolean)"
             node is Node.Leaf -> "$asBoolean"
+            node is Node.Filter ->
+                "${node.inner.operand()} (${node.description}: $asBoolean)"
             else -> formula { it.operand() }
         }
 
