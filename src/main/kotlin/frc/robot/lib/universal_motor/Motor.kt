@@ -32,10 +32,10 @@ import org.wpilib.units.measure.MomentOfInertia
  *   it otherwise.
  * @param type The kind of mechanism the motor drives. It decides whether the
  *   motor logs its position as an angle or as a distance.
- * @param simConstraints Runs in [Mode.SIM] only (not in replay), right after the simulated
- *   inputs are updated and before they are logged. It receives the inputs by
- *   reference and may modify them, e.g. to clamp the position to the
- *   mechanism's physical limits.
+ * @param simConstraints Runs in [Mode.SIM] only (not in replay), right after
+ *   the simulated inputs are updated and before they are logged. It receives
+ *   the inputs by reference and may modify them, e.g. to clamp the position to
+ *   the mechanism's physical limits.
  *
  * Send requests with [setControl], or declare a property backed by a request
  * with [control] (see [ControlDelegate]).

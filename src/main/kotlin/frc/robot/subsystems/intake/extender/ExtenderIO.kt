@@ -21,9 +21,8 @@ interface ExtenderIO : ControlTarget {
     override fun setControl(request: ControlRequest) {}
 }
 
-open class ExtenderIOReal(
-    simConstraints: (LoggedMotorInputs) -> Unit = {},
-) : ExtenderIO {
+open class ExtenderIOReal(simConstraints: (LoggedMotorInputs) -> Unit = {}) :
+    ExtenderIO {
 
     protected val motor =
         Motor(
