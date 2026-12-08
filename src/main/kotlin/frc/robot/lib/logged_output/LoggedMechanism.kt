@@ -12,13 +12,12 @@ import frc.robot.lib.extensions.periodic
 import frc.robot.lib.universal_motor.UniversalTalonFX
 import kotlin.properties.ReadOnlyProperty
 import kotlin.reflect.KProperty
-import kotlin.reflect.KProperty0
 import org.wpilib.command3.Command
 import org.wpilib.command3.Mechanism
 import org.wpilib.command3.Trigger
 
-abstract class LoggedMechanism : Mechanism {
-    private val logPath = "Subsystems/$name"
+abstract class LoggedMechanism : Mechanism, OutputRecorder {
+    final override val logPath = "Subsystems/$name"
     private val _outputs = linkedMapOf<String, () -> Any?>()
     private val inputSources = mutableListOf<InputSource>()
 
@@ -106,14 +105,6 @@ abstract class LoggedMechanism : Mechanism {
 
     protected fun registerOutput(key: String, value: () -> Any?) {
         _outputs["$logPath/$key"] = value
-    }
-
-    protected fun recordOutput(key: String, value: Any) {
-        value.log("$logPath/$key")
-    }
-
-    protected fun recordOutput(property: KProperty0<*>, key: String? = null) {
-        property.get()?.let { recordOutput(key ?: property.name, it) }
     }
 
     protected fun <T : InputSource> T.register() = apply {
