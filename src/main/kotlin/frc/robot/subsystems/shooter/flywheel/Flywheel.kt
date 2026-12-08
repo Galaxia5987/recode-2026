@@ -1,7 +1,6 @@
 package frc.robot.subsystems.shooter.flywheel
 
 import com.ctre.phoenix6.CANBus
-import com.ctre.phoenix6.controls.Follower
 import com.ctre.phoenix6.controls.VelocityVoltage
 import com.ctre.phoenix6.controls.VoltageOut
 import com.ctre.phoenix6.signals.MotorAlignmentValue
@@ -33,6 +32,7 @@ object Flywheel : LoggedMechanism() {
                 gearRatio = GEAR_RATIO,
                 logConfig = MOTOR_LOG_CONFIG,
             )
+            .follow(mainMotor, MotorAlignmentValue.Opposed)
             .register()
     val auxMotor2 =
         UniversalTalonFX(
@@ -42,6 +42,7 @@ object Flywheel : LoggedMechanism() {
                 gearRatio = GEAR_RATIO,
                 logConfig = MOTOR_LOG_CONFIG,
             )
+            .follow(mainMotor, MotorAlignmentValue.Aligned)
             .register()
 
     var setpoint: AngularVelocity by output(0.rps)
@@ -55,15 +56,6 @@ object Flywheel : LoggedMechanism() {
     }
 
     private val velocityVoltage = VelocityVoltage(0.0)
-
-    init {
-        auxMotor1.setControl(
-            Follower(MAIN_MOTOR_PORT, MotorAlignmentValue.Opposed)
-        )
-        auxMotor2.setControl(
-            Follower(MAIN_MOTOR_PORT, MotorAlignmentValue.Aligned)
-        )
-    }
 
     val setVelocity = command {
         mainMotor.setControl(VoltageOut(0.0))

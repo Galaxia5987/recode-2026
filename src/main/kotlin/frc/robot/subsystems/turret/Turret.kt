@@ -41,7 +41,7 @@ object Turret : LoggedMechanism() {
                     atSetpoint.waitUntil()
                 }
             }
-            .named("Subsystem/Turret/setAngle")
+            .withMechanismName("setAngle")
 
     fun constraintTurretLimit(angle: Angle): Angle {
         if (angle < REVERSE_LIMIT) return 1.rot + angle

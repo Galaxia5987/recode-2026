@@ -1,15 +1,18 @@
 package frc.robot.lib.logged_output
 
 import frc.robot.lib.InputSource
+import frc.robot.lib.commands.SupplierCommand
 import frc.robot.lib.commands.UnnamedCommand
 import frc.robot.lib.commands.addPeriodic
 import frc.robot.lib.extensions.PeriodicDelegate
 import frc.robot.lib.extensions.log
 import frc.robot.lib.extensions.periodic
+import kotlin.properties.ReadOnlyProperty
 import kotlin.reflect.KProperty
 import kotlin.reflect.KProperty0
 import org.wpilib.command3.Command
 import org.wpilib.command3.Mechanism
+import org.wpilib.command3.Trigger
 
 abstract class LoggedMechanism : Mechanism {
     private val logPath = "Subsystems/$name"
@@ -49,6 +52,24 @@ abstract class LoggedMechanism : Mechanism {
             }
         }
 
+    /**
+     * A Boolean lambda output becomes a [Trigger], so it can be bound to
+     * commands and waited on. It is evaluated on every check (not cached).
+     *
+     * ```kotlin
+     * val atSetpoint by output { motor.inputs.position.isNear(setpoint, TOLERANCE) }
+     * ```
+     */
+    @JvmName("provideTriggerDelegate")
+    protected operator fun ComputedOutput<Boolean>.provideDelegate(
+        thisRef: LoggedMechanism,
+        property: KProperty<*>,
+    ): ReadOnlyProperty<LoggedMechanism, Trigger> {
+        val trigger = Trigger(calculation)
+        registerOutput(key ?: property.name) { trigger }
+        return ReadOnlyProperty { _, _ -> trigger }
+    }
+
     protected fun registerOutput(key: String, value: () -> Any?) {
         _outputs["$logPath/$key"] = value
     }
@@ -65,6 +86,17 @@ abstract class LoggedMechanism : Mechanism {
         inputSources += this
     }
 
-    protected fun UnnamedCommand.named(name: String): Command =
+    /**
+     * Names the command `Subsystems/<mechanism>/<name>`.
+     *
+     * Not called `named`: the builder's own `named` member would always be
+     * chosen over an extension with the same name.
+     */
+    protected fun UnnamedCommand.withMechanismName(name: String): Command =
         named("$logPath/$name")
+
+    /** Names the commands `Subsystems/<mechanism>/<name>`. */
+    protected fun <T> SupplierCommand<T>.withMechanismName(
+        name: String
+    ): SupplierCommand<T> = named("$logPath/$name")
 }

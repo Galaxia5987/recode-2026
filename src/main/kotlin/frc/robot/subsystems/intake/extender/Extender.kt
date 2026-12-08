@@ -54,7 +54,7 @@ object Extender : LoggedMechanism() {
                 setVoltage(0.volts)
             }
             .withPriority(Command.LOWEST_PRIORITY)
-            .named("Subsystems/Extender/Pump")
+            .withMechanismName("Pump")
 
     fun open(): Command =
         this {
@@ -66,7 +66,7 @@ object Extender : LoggedMechanism() {
                 atSetpoint.waitUntil()
             }
             .withPriority(Command.DEFAULT_PRIORITY)
-            .named("Subsystems/Extender/Open")
+            .withMechanismName("Open")
 
     fun close(): Command =
         this {
@@ -99,14 +99,14 @@ object Extender : LoggedMechanism() {
                 +stop()
             }
             .withPriority(Command.DEFAULT_PRIORITY)
-            .named("Subsystems/Extender/Close")
+            .withMechanismName("Close")
 
     fun stop(): Command =
         this {
                 setVoltage(0.volts)
                 extenderState = ExtenderState.IDLE
             }
-            .named("Subsystems/Extender/Stop")
+            .withMechanismName("Stop")
 
     private fun setPosition(position: Angle) =
         io.setControl(positionVoltage.withPosition(position))

@@ -7,7 +7,6 @@ import frc.robot.lib.extensions.deg
 import frc.robot.lib.logged_output.LoggedMechanism
 import frc.robot.lib.logged_output.output
 import frc.robot.lib.universal_motor.UniversalTalonFX
-import org.wpilib.command3.Trigger
 import org.wpilib.units.measure.Angle
 
 object Hood : LoggedMechanism() {
@@ -31,8 +30,9 @@ object Hood : LoggedMechanism() {
         setpoint - motor.inputs.position
     }
 
-    val atSetpoint: Trigger by
-        output(Trigger { motor.inputs.position.isNear(setpoint, TOLERANCE) })
+    val atSetpoint by output {
+        motor.inputs.position.isNear(setpoint, TOLERANCE)
+    }
 
     val setPosition =
         supplierCommand<Angle> { angle ->
@@ -41,5 +41,5 @@ object Hood : LoggedMechanism() {
 
                 whenOneShot { atSetpoint.waitUntil() }
             }
-            .named("Subsystems/Hood/setPosition")
+            .withMechanismName("setPosition")
 }

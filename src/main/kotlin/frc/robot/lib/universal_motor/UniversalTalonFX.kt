@@ -4,8 +4,10 @@ import com.ctre.phoenix6.CANBus
 import com.ctre.phoenix6.configs.CANcoderConfiguration
 import com.ctre.phoenix6.configs.TalonFXConfiguration
 import com.ctre.phoenix6.controls.ControlRequest
+import com.ctre.phoenix6.controls.Follower
 import com.ctre.phoenix6.hardware.CANcoder
 import com.ctre.phoenix6.signals.FeedbackSensorSourceValue
+import com.ctre.phoenix6.signals.MotorAlignmentValue
 import frc.robot.CURRENT_MODE
 import frc.robot.lib.Gains
 import frc.robot.lib.InputSource
@@ -117,6 +119,24 @@ class UniversalTalonFX(
                 FeedbackSensorSourceValue.FusedCANcoder
             motorIO.applyConfiguration(config)
         }
+    }
+
+    /**
+     * Makes this motor follow [leader]. Both motors must be on the same CAN
+     * bus. In simulation each motor is simulated separately, so a follower does
+     * not move with its leader.
+     *
+     * @param alignment [MotorAlignmentValue.Opposed] if this motor spins
+     *   opposite to the leader.
+     */
+    fun follow(
+        leader: UniversalTalonFX,
+        alignment: MotorAlignmentValue = MotorAlignmentValue.Aligned,
+    ) = apply {
+        require(leader.canbus.name == canbus.name) {
+            "Motor $port can't follow motor ${leader.port}: different CAN buses"
+        }
+        setControl(Follower(leader.port, alignment))
     }
 
     fun resetInputs() {

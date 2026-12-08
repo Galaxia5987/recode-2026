@@ -1,7 +1,6 @@
 package frc.robot.subsystems.intake.roller
 
 import com.ctre.phoenix6.CANBus
-import com.ctre.phoenix6.controls.Follower
 import com.ctre.phoenix6.controls.VoltageOut
 import com.ctre.phoenix6.signals.MotorAlignmentValue
 import frc.robot.lib.commands.UnnamedCommand
@@ -29,13 +28,8 @@ object Roller : LoggedMechanism() {
                 config = MOTOR_CONFIG,
                 logConfig = MOTOR_LOG_CONFIG,
             )
+            .follow(mainMotor, MotorAlignmentValue.Opposed)
             .register()
-
-    init {
-        auxMotor.setControl(
-            Follower(MAIN_MOTOR_PORT, MotorAlignmentValue.Opposed)
-        )
-    }
 
     private val voltageOut = VoltageOut(0.0)
 
@@ -43,11 +37,9 @@ object Roller : LoggedMechanism() {
         mainMotor.setControl(voltageOut.withOutput(voltage))
     }
 
-    fun intake(): Command =
-        setVoltage(CLOCKWISE).named("Subsystems/Roller/intake")
+    fun intake(): Command = setVoltage(CLOCKWISE).withMechanismName("intake")
 
-    fun outtake(): Command =
-        setVoltage(-CLOCKWISE).named("Subsystems/Roller/outtake")
+    fun outtake(): Command = setVoltage(-CLOCKWISE).withMechanismName("outtake")
 
-    fun stop(): Command = setVoltage(0.0.volts).named("Subsystems/Roller/stop")
+    fun stop(): Command = setVoltage(0.0.volts).withMechanismName("stop")
 }
