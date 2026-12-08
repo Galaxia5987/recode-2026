@@ -5,6 +5,7 @@
 package frc.robot.lib.state_machine
 
 import frc.robot.lib.commands.NamedTrigger
+import frc.robot.lib.commands.NamedTriggerScope
 import frc.robot.lib.commands.schedule
 import java.util.function.BooleanSupplier
 import kotlin.reflect.KClass
@@ -23,7 +24,7 @@ import org.wpilib.command3.Trigger
 class StateMachine<E : Enum<E>>(
     private val name: String,
     private val log: Boolean = true,
-) : Command {
+) : Command, NamedTriggerScope {
 
     private val stateMap = mutableMapOf<E, State>()
     private var initialState: State? = null
@@ -168,16 +169,28 @@ class StateMachine<E : Enum<E>>(
     }
 
     /**
-     * [reason] is shown in the transition log. It defaults to the condition's
-     * name when the condition is a [NamedTrigger].
+     * [reason] is shown in the transition log. Unless [fixedReason] is given,
+     * it is the condition's [NamedTrigger.explain], taken when the transition
+     * fires so it shows the values that made it fire.
      */
     inner class Transition(
         val target: () -> State,
         val condition: BooleanSupplier,
-        val reason: String =
-            (condition as? NamedTrigger)?.reason ?: "unnamed condition",
+        private val fixedReason: String? = null,
     ) {
-        fun shouldTransition(): Boolean = condition.asBoolean
+        var reason: String =
+            fixedReason
+                ?: (condition as? NamedTrigger)?.reason
+                ?: "unnamed condition"
+            private set
+
+        private fun explain(): String =
+            (condition as? NamedTrigger)?.explain() ?: "unnamed condition"
+
+        fun shouldTransition(): Boolean =
+            condition.asBoolean.also {
+                if (it) reason = fixedReason ?: explain()
+            }
     }
 
     // --------------------------------------------------------
