@@ -122,17 +122,25 @@ fun (() -> Boolean).whileFalse(first: Command, vararg rest: Command): Trigger =
 fun Trigger.toggleOnTrue(first: Command, vararg rest: Command): Trigger =
     bindAll(first, rest) { toggleOnTrue(it) }
 
-fun BooleanSupplier.toggleOnTrue(first: Command, vararg rest: Command): Trigger =
-    toTrigger().toggleOnTrue(first, *rest)
+fun BooleanSupplier.toggleOnTrue(
+    first: Command,
+    vararg rest: Command,
+): Trigger = toTrigger().toggleOnTrue(first, *rest)
 
-fun (() -> Boolean).toggleOnTrue(first: Command, vararg rest: Command): Trigger =
-    toTrigger().toggleOnTrue(first, *rest)
+fun (() -> Boolean).toggleOnTrue(
+    first: Command,
+    vararg rest: Command,
+): Trigger = toTrigger().toggleOnTrue(first, *rest)
 
 fun Trigger.toggleOnFalse(first: Command, vararg rest: Command): Trigger =
     bindAll(first, rest) { toggleOnFalse(it) }
 
-fun BooleanSupplier.toggleOnFalse(first: Command, vararg rest: Command): Trigger =
-    toTrigger().toggleOnFalse(first, *rest)
+fun BooleanSupplier.toggleOnFalse(
+    first: Command,
+    vararg rest: Command,
+): Trigger = toTrigger().toggleOnFalse(first, *rest)
 
-fun (() -> Boolean).toggleOnFalse(first: Command, vararg rest: Command): Trigger =
-    toTrigger().toggleOnFalse(first, *rest)
+fun (() -> Boolean).toggleOnFalse(
+    first: Command,
+    vararg rest: Command,
+): Trigger = toTrigger().toggleOnFalse(first, *rest)
