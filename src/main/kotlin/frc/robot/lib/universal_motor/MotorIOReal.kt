@@ -18,6 +18,7 @@ import org.wpilib.units.measure.Distance
  * @param config The TalonFX configuration to apply on startup.
  * @param gearRatio The gear ratio between motor rotations and mechanism output.
  * @param diameter The diameter of the wheel/spool if used in a linear system.
+ * @param type The kind of mechanism, which decides the logged position input.
  */
 class MotorIOReal(
     private val motorName: String,
@@ -27,10 +28,11 @@ class MotorIOReal(
     override val config: TalonFXConfiguration,
     private val gearRatio: Double,
     private val diameter: Distance,
+    private val type: MotorType,
     private val absoluteEncoderOffset: Angle,
     private val logConfig: MotorLogConfig,
 ) : MotorIO {
-    override val inputs = LoggedMotorInputs()
+    override val inputs = LoggedMotorInputs(type, diameter, gearRatio)
     private val motor = TalonFX(port, canBus)
 
     private val gains =

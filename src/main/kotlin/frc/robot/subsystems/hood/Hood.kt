@@ -7,7 +7,8 @@ import frc.robot.lib.commands.supplierCommand
 import frc.robot.lib.commands.waitUntil
 import frc.robot.lib.extensions.deg
 import frc.robot.lib.extensions.log
-import frc.robot.lib.universal_motor.UniversalTalonFX
+import frc.robot.lib.universal_motor.Motor
+import frc.robot.lib.universal_motor.control
 import org.wpilib.command3.Mechanism
 import org.wpilib.command3.Trigger
 import org.wpilib.units.measure.Angle
@@ -15,7 +16,7 @@ import org.wpilib.units.measure.Angle
 object Hood : Mechanism {
     private val absoluteEncoder = CANcoder(ENCODER_ID, CANBUS)
     private val motor =
-        UniversalTalonFX(
+        Motor(
             port = PORT,
             canbus = CANBUS,
             config = CONFIG,
@@ -29,8 +30,7 @@ object Hood : Mechanism {
         absoluteEncoder.configurator.apply(ENCODER_CONFIG)
     }
 
-    private var positionRequest = PositionVoltage(0.deg)
-    private var setpoint = 0.deg
+    private var setpoint: Angle by motor.control(PositionVoltage(0.deg))
     val atSetpoint = Trigger {
         motor.inputs.position.isNear(setpoint, TOLERANCE)
     }
@@ -38,7 +38,6 @@ object Hood : Mechanism {
     val setPosition =
         supplierCommand<Angle> { angle ->
                 setpoint = angle
-                motor.setControl(positionRequest.withPosition(setpoint))
 
                 whenOneShot { atSetpoint.waitUntil() }
             }
