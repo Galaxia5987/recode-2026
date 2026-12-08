@@ -35,26 +35,30 @@ abstract class LoggedMechanism : Mechanism {
     protected operator fun <T> StoredOutput<T>.provideDelegate(
         thisRef: LoggedMechanism,
         property: KProperty<*>,
-    ) = also { registerOutput(property) { it.getValue(thisRef, property) } }
+    ) = also {
+        registerOutput(key ?: property.name) { it.getValue(thisRef, property) }
+    }
 
     protected operator fun <T> ComputedOutput<T>.provideDelegate(
         thisRef: LoggedMechanism,
         property: KProperty<*>,
     ): PeriodicDelegate<T> =
         periodic(calculation).also {
-            registerOutput(property) { it.getValue(thisRef, property) }
+            registerOutput(key ?: property.name) {
+                it.getValue(thisRef, property)
+            }
         }
 
-    protected fun registerOutput(property: KProperty<*>, value: () -> Any?) {
-        _outputs["$logPath/${property.name}"] = value
+    protected fun registerOutput(key: String, value: () -> Any?) {
+        _outputs["$logPath/$key"] = value
     }
 
     protected fun recordOutput(key: String, value: Any) {
         value.log("$logPath/$key")
     }
 
-    protected fun recordOutput(property: KProperty0<*>) {
-        property.get()?.let { recordOutput(property.name, it) }
+    protected fun recordOutput(property: KProperty0<*>, key: String? = null) {
+        property.get()?.let { recordOutput(key ?: property.name, it) }
     }
 
     protected fun <T : InputSource> T.register() = apply {

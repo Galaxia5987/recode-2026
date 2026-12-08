@@ -1,18 +1,17 @@
 package frc.robot.subsystems.turret
 
 import com.ctre.phoenix6.controls.PositionVoltage
-import frc.robot.lib.commands.addPeriodic
 import frc.robot.lib.commands.supplierCommand
 import frc.robot.lib.commands.waitUntil
 import frc.robot.lib.extensions.deg
 import frc.robot.lib.extensions.rot
+import frc.robot.lib.logged_output.LoggedMechanism
+import frc.robot.lib.logged_output.output
 import frc.robot.lib.universal_motor.UniversalTalonFX
-import org.littletonrobotics.junction.Logger
-import org.wpilib.command3.Mechanism
 import org.wpilib.command3.Trigger
 import org.wpilib.units.measure.Angle
 
-object Turret : Mechanism {
+object Turret : LoggedMechanism() {
     private val motor: UniversalTalonFX =
         UniversalTalonFX(
                 port = PORT,
@@ -21,14 +20,14 @@ object Turret : Mechanism {
                 simGains = SIM_GAINS,
             )
             .addAbsoluteEncoder(ENCODER_ID, encoderConfig = ENCODER_CONFIG)
+            .register()
 
-    var setpoint: Angle = 0.deg
+    var setpoint: Angle by output(0.deg)
         private set
 
     val positionVoltage = PositionVoltage(0.0)
-    val atSetpoint = Trigger {
-        motor.inputs.position.isNear(setpoint, TOLERANCE)
-    }
+    val atSetpoint: Trigger by
+        output(Trigger { motor.inputs.position.isNear(setpoint, TOLERANCE) })
 
     val motorPosition: Angle
         get() = motor.inputs.position
@@ -47,15 +46,5 @@ object Turret : Mechanism {
     fun constraintTurretLimit(angle: Angle): Angle {
         if (angle < REVERSE_LIMIT) return 1.rot + angle
         return angle
-    }
-
-    init {
-        addPeriodic(::periodic)
-    }
-
-    fun periodic() {
-        motor.updateInputs()
-        Logger.recordOutput("Subsystems/Turret/setpoint", setpoint)
-        Logger.recordOutput("Subsystems/Turret/atSetpoint", atSetpoint)
     }
 }

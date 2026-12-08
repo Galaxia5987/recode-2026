@@ -5,51 +5,58 @@ import com.ctre.phoenix6.controls.Follower
 import com.ctre.phoenix6.controls.VelocityVoltage
 import com.ctre.phoenix6.controls.VoltageOut
 import com.ctre.phoenix6.signals.MotorAlignmentValue
-import frc.robot.lib.commands.addPeriodic
 import frc.robot.lib.commands.command
 import frc.robot.lib.extensions.rps
+import frc.robot.lib.logged_output.LoggedMechanism
+import frc.robot.lib.logged_output.output
 import frc.robot.lib.universal_motor.UniversalTalonFX
-import org.littletonrobotics.junction.Logger
-import org.wpilib.command3.Mechanism
 import org.wpilib.command3.Trigger
 import org.wpilib.hardware.bus.CANPort
+import org.wpilib.units.measure.AngularVelocity
 
-object Flywheel : Mechanism {
+object Flywheel : LoggedMechanism() {
     val mainMotor =
         UniversalTalonFX(
-            canbus = CANBus(CANPort.CAN_S0),
-            port = MAIN_MOTOR_PORT,
-            config = MOTOR_CONFIG,
-            gearRatio = GEAR_RATIO,
-            logConfig = MOTOR_LOG_CONFIG,
-        )
+                canbus = CANBus(CANPort.CAN_S0),
+                port = MAIN_MOTOR_PORT,
+                config = MOTOR_CONFIG,
+                gearRatio = GEAR_RATIO,
+                logConfig = MOTOR_LOG_CONFIG,
+            )
+            .register()
 
     val auxMotor1 =
         UniversalTalonFX(
-            canbus = CANBus(CANPort.CAN_S0),
-            port = FIRST_AUX_MOTOR_PORT,
-            config = MOTOR_CONFIG,
-            gearRatio = GEAR_RATIO,
-            logConfig = MOTOR_LOG_CONFIG,
-        )
+                canbus = CANBus(CANPort.CAN_S0),
+                port = FIRST_AUX_MOTOR_PORT,
+                config = MOTOR_CONFIG,
+                gearRatio = GEAR_RATIO,
+                logConfig = MOTOR_LOG_CONFIG,
+            )
+            .register()
     val auxMotor2 =
         UniversalTalonFX(
-            canbus = CANBus(CANPort.CAN_S0),
-            port = SECOND_AUX_MOTOR_PORT,
-            config = MOTOR_CONFIG,
-            gearRatio = GEAR_RATIO,
-            logConfig = MOTOR_LOG_CONFIG,
+                canbus = CANBus(CANPort.CAN_S0),
+                port = SECOND_AUX_MOTOR_PORT,
+                config = MOTOR_CONFIG,
+                gearRatio = GEAR_RATIO,
+                logConfig = MOTOR_LOG_CONFIG,
+            )
+            .register()
+
+    var setpoint: AngularVelocity by output(0.rps)
+    val atSetpoint: Trigger by
+        output(
+            Trigger { mainMotor.inputs.velocity.isNear(setpoint, TOLERANCE) }
         )
 
-    var setpoint = 0.rps
-    val atSetpoint = Trigger {
-        mainMotor.inputs.velocity.isNear(setpoint, TOLERANCE)
+    private val setpointError: AngularVelocity by output {
+        setpoint - mainMotor.inputs.velocity
     }
 
     private val velocityVoltage = VelocityVoltage(0.0)
 
     init {
-        addPeriodic(::periodic)
         auxMotor1.setControl(
             Follower(MAIN_MOTOR_PORT, MotorAlignmentValue.Opposed)
         )
@@ -77,17 +84,4 @@ object Flywheel : Mechanism {
     //                }
     //            }
     //            .named("Subsystems/Flywheel/setVelocity")
-
-    fun periodic() {
-        mainMotor.updateInputs()
-        auxMotor1.updateInputs()
-        auxMotor2.updateInputs()
-
-        Logger.recordOutput("Subsystems/Flywheel/atSetpoint", atSetpoint)
-        Logger.recordOutput("Subsystems/Flywheel/setpoint", setpoint)
-        Logger.recordOutput(
-            "Subsystems/Flywheel/setpointError",
-            setpoint - mainMotor.inputs.velocity,
-        )
-    }
 }

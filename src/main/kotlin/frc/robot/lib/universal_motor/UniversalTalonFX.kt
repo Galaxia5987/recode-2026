@@ -115,7 +115,6 @@ class UniversalTalonFX(
             config.Feedback.FeedbackRemoteSensorID = encoderId
             config.Feedback.FeedbackSensorSource =
                 FeedbackSensorSourceValue.FusedCANcoder
-            this.config = config
             motorIO.applyConfiguration(config)
         }
     }
@@ -124,7 +123,12 @@ class UniversalTalonFX(
         motorIO.resetInputs()
     }
 
+    /**
+     * Applies [config] and keeps it as the motor's configuration, so later
+     * changes (such as [addAbsoluteEncoder]) build on it.
+     */
     fun applyConfiguration(config: TalonFXConfiguration) {
+        this.config = config
         motorIO.applyConfiguration(config)
     }
 }

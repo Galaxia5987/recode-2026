@@ -4,23 +4,23 @@ import com.ctre.phoenix6.controls.PositionVoltage
 import com.ctre.phoenix6.controls.VoltageOut
 import frc.robot.CURRENT_MODE
 import frc.robot.lib.Mode
-import frc.robot.lib.commands.addPeriodic
 import frc.robot.lib.commands.invoke
 import frc.robot.lib.commands.unaryPlus
 import frc.robot.lib.commands.waitUntil
 import frc.robot.lib.extensions.*
+import frc.robot.lib.logged_output.LoggedMechanism
+import frc.robot.lib.logged_output.output
 import frc.robot.lib.universal_motor.LoggedMotorInputs
-import org.littletonrobotics.junction.Logger
 import org.wpilib.command3.Command
-import org.wpilib.command3.Mechanism
 import org.wpilib.command3.Trigger
 import org.wpilib.math.filter.LinearFilter
 import org.wpilib.system.Timer
 import org.wpilib.units.measure.Angle
 import org.wpilib.units.measure.AngularVelocity
+import org.wpilib.units.measure.Distance
 import org.wpilib.units.measure.Voltage
 
-object Extender : Mechanism {
+object Extender : LoggedMechanism() {
     private val io =
         when (CURRENT_MODE) {
             Mode.REAL -> ExtenderIOReal()
@@ -33,16 +33,14 @@ object Extender : Mechanism {
     private val voltageOut = VoltageOut(0.0)
     private val positionVoltage = PositionVoltage(0.0)
 
-    val atSetpoint = Trigger { io.inputs.distance.isNear(setpoint, TOLERANCE) }
-    var setpoint = 0.meters
+    var setpoint: Distance by output(0.meters)
         private set
 
-    var extenderState = ExtenderState.IDLE
-        private set
+    val atSetpoint: Trigger by
+        output(Trigger { io.inputs.distance.isNear(setpoint, TOLERANCE) })
 
-    init {
-        addPeriodic(::periodic)
-    }
+    var extenderState by output(ExtenderState.IDLE, key = "extender")
+        private set
 
     fun pump(): Command =
         this {
@@ -89,10 +87,7 @@ object Extender : Mechanism {
                     ) {
                         val currentVelocity =
                             filter.calculate(io.inputs.velocity[deg_ps]).deg_ps
-                        Logger.recordOutput(
-                            "Subsystems/Extender/filteredVelocity",
-                            currentVelocity,
-                        )
+                        recordOutput("filteredVelocity", currentVelocity)
 
                         if (!condition(currentVelocity)) break
                         yield()
@@ -119,14 +114,7 @@ object Extender : Mechanism {
     private fun setVoltage(voltage: Voltage) =
         io.setControl(voltageOut.withOutput(voltage))
 
-    fun periodic() {
+    override fun periodic() {
         io.updateInputs()
-
-        mapOf(
-                "atSetpoint" to atSetpoint,
-                "setpoint" to setpoint,
-                "extender" to extenderState,
-            )
-            .forEach { (key, value) -> value.log("Subsystems/Extender", key) }
     }
 }
