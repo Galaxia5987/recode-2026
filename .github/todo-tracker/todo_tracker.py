@@ -14,7 +14,7 @@ import subprocess
 from collections import defaultdict
 
 LABEL = "todo-tracker"
-TITLE = "📝 TODO tracker"
+TITLE = "TODO tracker"
 # Matches the keyword as a whole word, then captures the rest of the line.
 PATTERN = re.compile(r"\b(TODO|FIXME)\b[:\s-]*(.*)")
 # Files that mention the keyword without being TODOs themselves.
@@ -70,7 +70,7 @@ def build_body(todos):
         "",
     ]
     if not todos:
-        return "\n".join(header + ["🎉 No TODOs found!"])
+        return "\n".join(header + ["No TODOs found."])
 
     sections = []
     for path in sorted(todos):
@@ -84,7 +84,7 @@ def build_body(todos):
     body = "\n".join(header)
     for i, section in enumerate(sections):
         if len(body) + len(section) > MAX_BODY - 200:
-            body += f"\n⚠️ Truncated: {len(sections) - i} more file(s) not shown.\n"
+            body += f"\nTruncated: {len(sections) - i} more file(s) not shown.\n"
             break
         body += "\n" + section
     return body
