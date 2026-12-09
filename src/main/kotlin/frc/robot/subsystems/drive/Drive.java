@@ -282,18 +282,16 @@ public class Drive implements Mechanism {
             //                return;
             //            }
 
-            if (gyroInputs.connected) {
-                // Update odometry
-                BetterPoseEstimator.getInstance()
-                        .addOdometryObservation(
-                                new BetterPoseEstimator.OdometryObservation(
-                                        Timer.getTimestamp(),
-                                        getModulePositions(),
-                                        gyroInputs.rollPosition,
-                                        gyroInputs.pitchPosition,
-                                        gyroInputs.yawPosition));
-                BetterPoseEstimator.getInstance().setRobotVelocity(chassisSpeeds);
-            }
+            // Update odometry
+            BetterPoseEstimator.getInstance()
+                    .addOdometryObservation(
+                            new BetterPoseEstimator.OdometryObservation(
+                                    sampleTimestamps[i],
+                                    modulePositions,
+                                    gyroInputs.rollPosition,
+                                    gyroInputs.pitchPosition,
+                                    rawGyroRotation));
+            BetterPoseEstimator.getInstance().setRobotVelocity(chassisSpeeds);
         }
         fieldPose.setRobotPose(getPose());
 
