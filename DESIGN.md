@@ -7,7 +7,7 @@ Most of the accuracy we can gain is outside the filter core: section 0 lists def
 
 What this is based on:
 
-- `REPO_MAP.md` (971's y2025 and y2024 estimators). The 971 source files themselves were not in the repo, so every statement about 971 comes from the map.
+- `REPO_MAP.md` (971's y2025 and y2024 estimators), plus the 971 source at the same commit (`fce615bd`) for the y2025 localizer, `kf.h`, `velocity_ekf.h` and the `hybrid_ekf.h` header. Other statements about 971 come from the map.
 - Our code as of `90d74a5`, read but not run.
 - The `wpimath` and `commandsv3` 2027.0.0-alpha-8 sources (the versions in `build.gradle`), read to confirm how the WPILib estimator and the scheduler behave.
 - Every number below is a starting value to tune from logs, not a measured result.
@@ -64,7 +64,28 @@ Items 2, 6, 7 and 8 must be fixed before any tuning, because until then neither 
 
 The WPILib behaviour on out-of-order measurements is the one real drawback. It costs one camera's correction now and then when two cameras have different latency. Sorting each loop's measurements by timestamp removes most cases; we log the rest (`OutOfOrderCount`).
 
-**When to revisit.** Build a custom filter only if logs show the constant gain cannot meet both targets at once: stationary jitter under 1 cm at shooting range, and recovery from a 0.3 m disturbance within 1 s. The interface in section 6 lets a second implementation run in shadow and be compared in replay.
+**Would an EKF be better?** In theory it can do more. For this robot, this season, I do not expect it to be more accurate, and 971's code does not show that it is.
+
+- **971's swerve pose filter is not an EKF.** `y2025/localizer/kalman_filter_localizer.cc` is a linear constant-velocity Kalman filter. The robot config starts it with no tuning flags, so Q is the default 1.0, and it discards the capture time (`(void)capture_time`).
+- **971's two EKFs do other jobs.** `VelocityEkf` estimates swerve velocity from a dynamics model driven by motor currents; the localizer reads it only behind `--use_swerve_extended_kalman_filter`, which is off. `HybridEkf` is the 12-state tank-drive filter used through y2024.
+
+What an EKF would add over the WPILib wrap, and what that is worth to us:
+
+| EKF feature | Worth to us |
+|---|---|
+| Gain that follows the covariance: large after a blind stretch, small once converged | Modest. The widening jump gate and the per-frame gain cover most of it. |
+| Coupling between heading error and position error, so position fixes also correct heading | Small. The Pigeon keeps heading error small, and multi-tag corrects it directly. |
+| Innovation gating from the covariance | Small. Fixed gates do the same job with less to tune. |
+| Extra states: wheel slip, wheel-radius scale, gyro scale, camera time offset | The real long-term gain. It needs a dynamics model and much more tuning. |
+
+What it costs: a state-and-covariance history with replay for latency (971's `HybridEkf` ships with full rewind turned off to save CPU), keeping P well-conditioned, a Q with real units to tune, and tests. 971's own source carries TODOs for covariance initialisation and for missing filter tests.
+
+**When to revisit.** Build a custom filter if either of these holds after section 0 is fixed and the wrap is tuned:
+
+- Logs show the constant gain cannot meet both targets at once: stationary jitter under 1 cm at shooting range, and recovery from a 0.3 m disturbance within 1 s.
+- Wheel slip (defence, bumps) is the dominant error and the skid detector with odometry distrust (section 3) does not contain it. That is the case for slip states, and the one an EKF genuinely solves better.
+
+The interface in section 6 lets a second implementation run in shadow and be compared in replay.
 
 ## 2. State, process model, measurement models
 
