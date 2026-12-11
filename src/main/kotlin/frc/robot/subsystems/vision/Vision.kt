@@ -13,7 +13,7 @@
 
 package frc.robot.subsystems.vision
 
-import frc.robot.lib.BetterPoseEstimator
+import frc.robot.lib.EKFPoseEstimator
 import frc.robot.lib.commands.addPeriodic
 import frc.robot.subsystems.vision.VisionIO.PoseObservation
 import kotlin.math.absoluteValue
@@ -24,7 +24,7 @@ import org.wpilib.math.geometry.Pose3d
 import org.wpilib.util.Alert
 
 open class Vision(
-    private val consumer: (BetterPoseEstimator.VisionObservation) -> Unit,
+    private val consumer: (EKFPoseEstimator.VisionObservation) -> Unit,
     private val resetOdometryCallback: (Pose2d) -> Unit,
     private vararg val ios: VisionIO,
 ) : Mechanism {
@@ -100,7 +100,7 @@ open class Vision(
             // Pass raw primitives, avoiding VecBuilder.fill() matrix
             // allocations
             val observation =
-                BetterPoseEstimator.VisionObservation(
+                EKFPoseEstimator.VisionObservation(
                     estimatedPose.pose,
                     estimatedPose.timestamp,
                     linearStdDev,

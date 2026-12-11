@@ -1,6 +1,6 @@
 package frc.robot
 
-import frc.robot.lib.BetterPoseEstimator
+import frc.robot.lib.EKFPoseEstimator
 import frc.robot.lib.Mode
 import frc.robot.subsystems.drive.Drive
 import frc.robot.subsystems.drive.ModuleIOs.ModuleIO
@@ -94,7 +94,7 @@ private val visionIOs =
 
 val vision =
     Vision(
-        BetterPoseEstimator.getInstance()::addVisionObservation,
+        EKFPoseEstimator.getInstance()::addVisionObservation,
         drive::resetOdometry,
         *visionIOs,
     )

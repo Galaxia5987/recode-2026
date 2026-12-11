@@ -18,7 +18,7 @@ import static org.wpilib.units.Units.*;
 import choreo.trajectory.SwerveSample;
 import com.ctre.phoenix6.CANBus;
 import frc.robot.ConstantsKt;
-import frc.robot.lib.BetterPoseEstimator;
+import frc.robot.lib.EKFPoseEstimator;
 import frc.robot.lib.Mode;
 import frc.robot.lib.TuneablePIDController;
 import frc.robot.lib.commands.MechanismExtensionsKt;
@@ -283,15 +283,15 @@ public class Drive implements Mechanism {
             //            }
 
             // Update odometry
-            BetterPoseEstimator.getInstance()
+            EKFPoseEstimator.getInstance()
                     .addOdometryObservation(
-                            new BetterPoseEstimator.OdometryObservation(
+                            new EKFPoseEstimator.OdometryObservation(
                                     sampleTimestamps[i],
                                     modulePositions,
                                     gyroInputs.rollPosition,
                                     gyroInputs.pitchPosition,
                                     rawGyroRotation));
-            BetterPoseEstimator.getInstance().setRobotVelocity(chassisSpeeds);
+            EKFPoseEstimator.getInstance().setRobotVelocity(chassisSpeeds);
         }
         fieldPose.setRobotPose(getPose());
 
@@ -469,7 +469,7 @@ public class Drive implements Mechanism {
     /** Returns the current pose. */
     @AutoLogOutput(key = "Odometry/Robot")
     public Pose2d getPose() {
-        return BetterPoseEstimator.getInstance().getEstimatedPose();
+        return EKFPoseEstimator.getInstance().getEstimatedPose();
     }
 
     @AutoLogOutput(key = "Odometry/CompensatedRobot")
@@ -484,10 +484,16 @@ public class Drive implements Mechanism {
                                 new Rotation2d()));
     }
 
+    /** Standard deviations of the pose estimate: [x (m), y (m), theta (rad)]. */
+    @AutoLogOutput(key = "Odometry/EstimateStdDevs")
+    public double[] getPoseStdDevs() {
+        return EKFPoseEstimator.getInstance().getEstimatedStdDevs();
+    }
+
     /** Returns the current odometry pose. */
     @AutoLogOutput(key = "Odometry/OdometryPose")
     public Pose2d getOdometryPose() {
-        return BetterPoseEstimator.getInstance().getOdometryPose();
+        return EKFPoseEstimator.getInstance().getOdometryPose();
     }
 
     /** Returns the current odometry rotation. */
@@ -499,10 +505,10 @@ public class Drive implements Mechanism {
         return gyroInputs.yawPosition;
     }
 
-    /** Resets the current odometry pose. USE BetterPoseEstimator instead! */
+    /** Resets the current odometry pose. USE EKFPoseEstimator instead! */
     public void resetOdometry(Pose2d pose) {
         resetSimulationPoseCallBack.accept(pose);
-        BetterPoseEstimator.getInstance().resetPose(pose);
+        EKFPoseEstimator.getInstance().resetPose(pose);
     }
 
     /** Returns the maximum linear speed in meters per sec. */

@@ -1,6 +1,6 @@
 package frc.robot.subsystems.objectDetection
 
-import frc.robot.lib.BetterPoseEstimator
+import frc.robot.lib.EKFPoseEstimator
 import frc.robot.lib.extensions.deg
 import frc.robot.lib.extensions.mm
 import frc.robot.lib.extensions.toPose3d
@@ -102,7 +102,7 @@ object ObjectDetection : LoggedMechanism() {
             return emptyList()
 
         val robotPose =
-            BetterPoseEstimator.getInstance()
+            EKFPoseEstimator.getInstance()
                 .getEstimatedPoseAtTimestamp(timestamp)
                 .getOrNull()
                 ?.let(::Pose3d) ?: return emptyList()

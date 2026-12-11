@@ -99,9 +99,9 @@ public class DriveCommands {
         return drive.run(
                         (_) -> {
                             drive.resetOdometry(
-                                    BetterPoseEstimator.getInstance().getEstimatedPose());
+                                    EKFPoseEstimator.getInstance().getEstimatedPose());
                             drive.resetGyro(
-                                    BetterPoseEstimator.getInstance()
+                                    EKFPoseEstimator.getInstance()
                                             .getEstimatedPose()
                                             .getRotation()
                                             .getMeasure());

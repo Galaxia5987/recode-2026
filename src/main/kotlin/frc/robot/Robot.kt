@@ -3,7 +3,7 @@
 // the WPILib BSD license file in the root directory of this project.
 package frc.robot
 
-import frc.robot.lib.BetterPoseEstimator
+import frc.robot.lib.EKFPoseEstimator
 import frc.robot.lib.extensions.CacheManager
 import frc.robot.lib.extensions.enableAutoLogOutputFor
 import frc.robot.lib.extensions.toPose3d
@@ -138,7 +138,7 @@ class Robot : LoggedRobot() {
         val timestamp = Timer.getTimestamp()
         val stdDevs = VecBuilder.fill(0.01, 0.01, 0.01)
         val observation =
-            BetterPoseEstimator.VisionObservation(
+            EKFPoseEstimator.VisionObservation(
                 pose,
                 timestamp,
                 stdDevs.get(0),
@@ -146,7 +146,7 @@ class Robot : LoggedRobot() {
                 stdDevs.get(1),
             )
 
-        BetterPoseEstimator.getInstance().addVisionObservation(observation)
+        EKFPoseEstimator.getInstance().addVisionObservation(observation)
         arena.simulationPeriodic()
     }
 
