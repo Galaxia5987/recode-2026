@@ -6,7 +6,6 @@ import frc.robot.lib.automation.AutomationTest.Level.Manual
 import kotlin.test.BeforeTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
-import kotlin.test.assertFailsWith
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
@@ -35,16 +34,13 @@ class AutomationTest {
     private var autonomous = false
 
     private val automation =
-        Automation<Level>(
-            Manual,
-            AutoAim,
-            AutoFire,
-            overrides =
-                listOf(
-                    LevelOverride(Manual) { manualButton },
-                    LevelOverride(AutoFire) { autonomous },
-                ),
-        )
+        Automation<Level>("Test", Manual, AutoAim, AutoFire) {
+            when {
+                manualButton -> Manual
+                autonomous -> AutoFire
+                else -> null
+            }
+        }
 
     @BeforeTest
     fun reset() {
@@ -56,7 +52,10 @@ class AutomationTest {
     @Test
     fun `picks the most automated available level`() {
         AutoAim.available = true
-        assertEquals(AutoAim, automation.current)
+        assertEquals(
+            Automation.Selection<Level>(AutoAim, Automation.Reason.Available),
+            automation.selection,
+        )
         AutoFire.available = true
         assertEquals(AutoFire, automation.current)
         assertEquals(0.1, (automation.current as AutoFire).readyDebounce)
@@ -64,14 +63,20 @@ class AutomationTest {
 
     @Test
     fun `falls back to the first level`() {
-        assertEquals(Manual, automation.current)
+        assertEquals(
+            Automation.Selection<Level>(Manual, Automation.Reason.Fallback),
+            automation.selection,
+        )
     }
 
     @Test
-    fun `the first active override wins, even over unavailable levels`() {
+    fun `the override wins, even with an unavailable level`() {
         AutoFire.available = true
         manualButton = true
-        assertEquals(Manual, automation.current)
+        assertEquals(
+            Automation.Selection<Level>(Manual, Automation.Reason.Forced),
+            automation.selection,
+        )
 
         manualButton = false
         AutoFire.available = false
@@ -80,16 +85,6 @@ class AutomationTest {
 
         manualButton = true
         assertEquals(Manual, automation.current)
-    }
-
-    @Test
-    fun `an override level must be one of the levels`() {
-        assertFailsWith<IllegalArgumentException> {
-            Automation<Level>(
-                Manual,
-                overrides = listOf(LevelOverride(AutoAim) { true }),
-            )
-        }
     }
 
     @Test
@@ -130,7 +125,19 @@ class AutomationInitializationTest {
     @Test
     fun `creating an automation creates every level of its sealed type`() {
         assertEquals(emptyList(), created)
-        Automation<Level>(Level.Listed)
+        Automation<Level>("Init", Level.Listed)
         assertEquals(setOf("Listed", "Unlisted"), created.toSet())
+    }
+}
+
+class AutomationLoggingTest {
+    sealed interface Level : AutomationLevel {
+        data object Only : Level
+    }
+
+    @Test
+    fun `logs every scheduler loop without failing`() {
+        Automation<Level>("Logging", Level.Only)
+        org.wpilib.command3.Scheduler.getDefault().run()
     }
 }

@@ -17,4 +17,4 @@ sealed interface IntakeLevel : AutomationLevel {
     }
 }
 
-val intakeAutomation = Automation(Manual, Tracking)
+val intakeAutomation = Automation("Intake", Manual, Tracking)

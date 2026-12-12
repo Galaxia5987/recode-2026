@@ -27,4 +27,4 @@ sealed interface ShootingLevel : AutomationLevel {
     }
 }
 
-val shootingAutomation = Automation(Manual, AutoAim, AutoFire)
+val shootingAutomation = Automation("Shooting", Manual, AutoAim, AutoFire)
