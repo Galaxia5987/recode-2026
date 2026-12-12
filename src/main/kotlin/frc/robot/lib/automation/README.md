@@ -5,8 +5,12 @@ levels are objects of a sealed interface that extends `AutomationLevel`.
 
 ## Declaring levels
 
-Each level may override `isAvailable()` (available by default) and may add
-members of its own.
+Each level may override `available` (always available by default) and may add
+members of its own. `available` is a command3 `Trigger`: the scheduler reads it
+once per loop, and debouncing, edges and other shaping are done with the usual
+`Trigger` decorators, not in the automation. Assign it once with
+`override val available = ...`; a trigger created in a getter is never polled
+and reads false.
 
 ```kotlin
 /** How much of aiming and firing the robot does. */
@@ -16,12 +20,16 @@ sealed interface ShootingLevel : AutomationLevel {
 
     /** The robot aims; the driver decides when to shoot. */
     data object AutoAim : ShootingLevel {
-        override fun isAvailable() = vision.hasTarget
+        // Must see the target for 0.2 s before aiming, and lose it for 0.5 s before giving up.
+        override val available =
+            Trigger { vision.hasTarget }
+                .debounce(0.2.sec, Debouncer.DebounceType.RISING)
+                .debounce(0.5.sec, Debouncer.DebounceType.FALLING)
     }
 
     /** The robot aims and fires as soon as the shot is ready. */
     data object AutoFire : ShootingLevel {
-        override fun isAvailable() = AutoAim.isAvailable() && inShootingZone
+        override val available = AutoAim.available.and(inShootingZone)
 
         /** How long the shot must stay ready before firing. Only this level has it. */
         val readyDebounce: Time = 0.1.sec
@@ -48,7 +56,7 @@ sealed interface IntakeLevel : AutomationLevel {
         /** Also steers towards the game piece object detection tracks. */
         data object Tracking : Automatic {
             override val deployDistance = 1.5.m
-            override fun isAvailable() = ObjectDetection.target != null
+            override val available = Trigger { ObjectDetection.target != null }
         }
     }
 }
@@ -63,7 +71,7 @@ by availability.
 ```kotlin
 val shootingAutomation =
     Automation("Shooting", Manual, AutoAim, AutoFire) {
-        if (driver.manualButton) Manual else null // null: no override
+        if (driverController.cross().asBoolean) Manual else null // null: no override
     }
 
 val intakeAutomation = Automation("Intake", Manual, AutoDeploy, Tracking)
@@ -75,9 +83,20 @@ The level in use, `current`, is:
 2. otherwise the most automated level that is available (reason `Available`);
 3. otherwise the first level (reason `Fallback`).
 
-Creating an automation creates every object level of its sealed interface, so
-none is first created mid-match. Top-level `val`s are created on first use, so
-reference each automation once at startup (e.g. in `RobotContainer`'s `init`).
+The level is picked once per loop, so everything that reads it in a loop sees
+the same level.
+
+Creating an automation checks its levels and fails at once if:
+
+- a level of the sealed interface isn't listed;
+- a level isn't an `object` (or a sealed group of objects);
+- the levels' type isn't sealed. Kotlin infers the type from the levels, so an
+  automation with a single level, or levels whose only common type isn't the
+  sealed interface, names it: `Automation<ShootingLevel>("Shooting", Manual)`.
+
+It also creates every level, so none is first created mid-match. Top-level
+`val`s are created on first use, so reference each automation once at startup
+(e.g. in `RobotContainer`'s `init`).
 
 ## Using an automation
 
@@ -102,7 +121,8 @@ A `when` over the sealed interface must cover every level, like an enum.
 
 ## Logging
 
-Every scheduler loop, each automation logs `Automation/<name>/Level` and
+Each automation registers with `LoggedOutputManager`, which logs every
+registered output from one shared loop: `Automation/<name>/Level` and
 `Automation/<name>/Reason` (`Forced`, `Available` or `Fallback`).
 
 ## Levels in their own files
@@ -123,7 +143,7 @@ sealed interface ShootingLevel : AutomationLevel
 package frc.robot.automation.shooting
 
 data object AutoFire : ShootingLevel {
-    override fun isAvailable() = inShootingZone
+    override val available = Trigger { inShootingZone }
     val readyDebounce = 0.1.sec
 }
 ```
