@@ -5,14 +5,21 @@ import kotlin.reflect.full.allSuperclasses
 import kotlin.reflect.full.isSubclassOf
 
 /**
- * Picks the level in use from its [levels]:
- * 1. The least automated level that is forced ([AutomationLevel.isForced]).
+ * Picks the level in use, [current], from its [levels]:
+ * 1. The level of the first active [LevelOverride], in the order given.
  * 2. Otherwise, the most automated level that is available
  *    ([AutomationLevel.isAvailable]).
  * 3. Otherwise, the first level.
  *
  * ```kotlin
- * val shooting = Automation(Manual, AutoAim, AutoFire)
+ * val shooting =
+ *     Automation(
+ *         Manual, AutoAim, AutoFire,
+ *         overrides = listOf(
+ *             LevelOverride(Manual) { driver.manualButton },
+ *             LevelOverride(AutoAim) { isAutonomous },
+ *         ),
+ *     )
  *
  * if (shooting.atLeast(AutoAim)) turret.track()
  * when (val level = shooting.current) {
@@ -27,8 +34,13 @@ import kotlin.reflect.full.isSubclassOf
  * a match.
  *
  * @param levels Every level, least automated first.
+ * @param overrides Levels to use whatever is available, each while its
+ *   condition holds. The first active one wins.
  */
-class Automation<L : AutomationLevel>(vararg levels: L) {
+class Automation<L : AutomationLevel>(
+    vararg levels: L,
+    val overrides: List<LevelOverride<L>> = emptyList(),
+) {
     val levels: List<L> = levels.toList()
 
     init {
@@ -36,13 +48,18 @@ class Automation<L : AutomationLevel>(vararg levels: L) {
         require(this.levels.distinct().size == this.levels.size) {
             "A level is listed twice: ${this.levels}"
         }
+        overrides.forEach {
+            require(it.level in this.levels) {
+                "Override level ${it.level} isn't one of ${this.levels}"
+            }
+        }
         initializeObjects(sealedType(this.levels))
     }
 
     /** The level in use now. */
     val current: L
         get() =
-            levels.firstOrNull { it.isForced() }
+            overrides.firstOrNull { it.isActive() }?.level
                 ?: levels.lastOrNull { it.isAvailable() }
                 ?: levels.first()
 

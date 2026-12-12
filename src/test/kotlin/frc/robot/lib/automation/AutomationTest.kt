@@ -6,43 +6,50 @@ import frc.robot.lib.automation.AutomationTest.Level.Manual
 import kotlin.test.BeforeTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
 class AutomationTest {
     sealed interface Level : AutomationLevel {
         var available: Boolean
-        var forced: Boolean
 
         override fun isAvailable() = available
 
-        override fun isForced() = forced
-
         object Manual : Level {
             override var available = false
-            override var forced = false
         }
 
         object AutoAim : Level {
             override var available = false
-            override var forced = false
         }
 
         object AutoFire : Level {
             override var available = false
-            override var forced = false
 
             val readyDebounce = 0.1
         }
     }
 
-    private val automation = Automation<Level>(Manual, AutoAim, AutoFire)
+    private var manualButton = false
+    private var autonomous = false
+
+    private val automation =
+        Automation<Level>(
+            Manual,
+            AutoAim,
+            AutoFire,
+            overrides =
+                listOf(
+                    LevelOverride(Manual) { manualButton },
+                    LevelOverride(AutoFire) { autonomous },
+                ),
+        )
 
     @BeforeTest
     fun reset() {
         automation.levels.forEach {
             it.available = false
-            it.forced = false
         }
     }
 
@@ -61,12 +68,28 @@ class AutomationTest {
     }
 
     @Test
-    fun `the least automated forced level wins over available ones`() {
+    fun `the first active override wins, even over unavailable levels`() {
         AutoFire.available = true
-        AutoAim.forced = true
-        assertEquals(AutoAim, automation.current)
-        Manual.forced = true
+        manualButton = true
         assertEquals(Manual, automation.current)
+
+        manualButton = false
+        AutoFire.available = false
+        autonomous = true
+        assertEquals(AutoFire, automation.current)
+
+        manualButton = true
+        assertEquals(Manual, automation.current)
+    }
+
+    @Test
+    fun `an override level must be one of the levels`() {
+        assertFailsWith<IllegalArgumentException> {
+            Automation<Level>(
+                Manual,
+                overrides = listOf(LevelOverride(AutoAim) { true }),
+            )
+        }
     }
 
     @Test
@@ -78,10 +101,8 @@ class AutomationTest {
     }
 
     @Test
-    fun `defaults are available and not forced`() {
-        val plain = object : AutomationLevel {}
-        assertTrue(plain.isAvailable())
-        assertFalse(plain.isForced())
+    fun `levels are available by default`() {
+        assertTrue(object : AutomationLevel {}.isAvailable())
     }
 }
 
