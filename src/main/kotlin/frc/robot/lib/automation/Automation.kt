@@ -1,153 +1,164 @@
 package frc.robot.lib.automation
 
+import kotlin.reflect.KClass
 import org.littletonrobotics.junction.Logger
 import org.littletonrobotics.junction.networktables.LoggedNetworkString
 import org.wpilib.command3.Trigger
 
 /**
- * The robot's current [AutomationLevel], and the one place code asks whether a
- * feature may run.
+ * One part of the robot that can be automated to different degrees, with its
+ * own sealed set of levels [L].
  *
  * ```kotlin
- * // A trigger that follows the level:
- * Automation.enabled(Shooting.AutoFire).and(shooter.ready).onTrue(shoot())
+ * object ShootingAutomation : Automation<ShootingAutomation.Level>(
+ *     "Shooting", Level::class,
+ *     levels = listOf(Level.Manual, Level.AutoAim, Level.AutoFire),
+ *     default = Level.AutoAim,
+ * ) {
+ *     sealed interface Level : AutomationLevel {
+ *         data object Manual : Level
+ *         data object AutoAim : Level
+ *         data object AutoFire : Level
+ *     }
+ * }
  *
- * // A value that depends on it:
- * val angle = Automation.choose(Shooting.HoodAdjust,
- *     automatic = { table.hoodAngle(distance) },
- *     manual = { HOOD_PRESET })
- *
- * // Turn features off while something is wrong, whatever the level:
- * Automation.blockWhile(vision.disconnected, "No vision",
- *     featuresOf<Shooting>() + Drive.AutoAlign)
+ * ShootingAutomation.atLeast(Level.AutoAim).whileTrue(turret.track())
+ * val angle = when (ShootingAutomation.level) {
+ *     Level.Manual -> HOOD_PRESET
+ *     Level.AutoAim, Level.AutoFire -> table.hoodAngle(distance)
+ * }
+ * ShootingAutomation.limitWhile({ !vision.connected }, "No vision", Level.Manual)
  * ```
  *
- * The level is picked on the dashboard at `Automation/Level` (any registered
- * level's name) or set in code with [level]. Call [periodic] once a loop.
+ * The [requested] level comes from the dashboard
+ * (`Automation/<name>/Requested`) or from code. The effective [level] is the
+ * requested one, lowered by any active [limitWhile] and by
+ * [Automations.limitAllWhile].
+ *
+ * @param type The sealed interface of the levels, used to check that [levels]
+ *   lists every one of them.
+ * @param levels Every level, least automated first.
  */
-object Automation {
-    private const val TABLE = "Automation"
+abstract class Automation<L : AutomationLevel>(
+    val name: String,
+    type: KClass<L>,
+    val levels: List<L>,
+    val default: L = levels.last(),
+) {
+    private class Limit<L>(val max: L, val active: () -> Boolean)
 
-    private val registered = linkedMapOf<String, AutomationLevel>()
-    private val blocks = mutableMapOf<String, Block>()
-
-    private class Block(
-        val features: Set<AutomationFeature>,
-        val active: () -> Boolean,
-    )
-
-    var default: AutomationLevel = AutomationLevel.Assisted
-        private set
+    private val limits = linkedMapOf<String, Limit<L>>()
 
     init {
-        AutomationLevel.builtIn.forEach(::register)
+        require(levels.isNotEmpty()) { "$name has no levels" }
+        require(levels.toSet().size == levels.size) {
+            "$name lists a level twice: $levels"
+        }
+        require(levels.map { it.label }.toSet().size == levels.size) {
+            "$name has two levels with the same label: $levels"
+        }
+        val declared = objectsOf(type)
+        require(declared == levels.toSet()) {
+            "$name must list every level of ${type.simpleName} once. " +
+                "Missing: ${declared - levels.toSet()}"
+        }
+        require(default in levels) { "$name's default $default isn't a level" }
+        Automations.register(this)
     }
 
-    private val selection = LoggedNetworkString("$TABLE/Level", default.name)
+    /** The level asked for, before limits. Setting it updates the dashboard. */
+    var requested: L = default
 
-    /** The level in effect. Setting it also updates the dashboard. */
-    var level: AutomationLevel = default
-        set(value) {
-            register(value)
-            field = value
-            selection.set(value.name)
+    /** The level in effect: [requested], lowered by every active limit. */
+    val level: L
+        get() {
+            var index = indexOf(requested)
+            for (limit in limits.values) {
+                if (limit.active()) index = minOf(index, indexOf(limit.max))
+            }
+            if (Automations.isLimited()) index = 0
+            return levels[index]
         }
 
-    /** The registered levels, in registration order. */
-    val levels: Collection<AutomationLevel>
-        get() = registered.values
+    /** The position of [level], 0 for the least automated. */
+    fun indexOf(level: L): Int = levels.indexOf(level)
 
-    /** Makes [level] selectable on the dashboard by its name. */
-    fun register(level: AutomationLevel): AutomationLevel {
-        registered[level.name] = level
-        return level
+    fun isAtLeast(level: L): Boolean = indexOf(this.level) >= indexOf(level)
+
+    fun isAtMost(level: L): Boolean = indexOf(this.level) <= indexOf(level)
+
+    fun isAt(level: L): Boolean = this.level == level
+
+    /** True while the effective level is [level] or above. */
+    fun atLeast(level: L): Trigger = Trigger { isAtLeast(level) }
+
+    /** True while the effective level is [level] or below. */
+    fun atMost(level: L): Trigger = Trigger { isAtMost(level) }
+
+    /** True while the effective level is exactly [level]. */
+    fun at(level: L): Trigger = Trigger { isAt(level) }
+
+    /** True while [predicate] holds for the effective level. */
+    fun whenever(predicate: (L) -> Boolean): Trigger = Trigger {
+        predicate(level)
     }
-
-    /** Sets the level used at startup and when an unknown name is selected. */
-    fun setDefault(level: AutomationLevel) {
-        register(level)
-        default = level
-        this.level = level
-    }
-
-    /** Whether [feature] may run now: in the level and not blocked. */
-    fun isEnabled(feature: AutomationFeature): Boolean =
-        feature in level &&
-            blocks.values.none { b -> feature in b.features && b.active() }
-
-    /** Whether every feature of group [G] may run now. */
-    inline fun <reified G : AutomationFeature> isGroupEnabled(): Boolean =
-        featuresOf<G>().all(::isEnabled)
-
-    /** A trigger that is true while [feature] may run. */
-    fun enabled(feature: AutomationFeature): Trigger = Trigger {
-        isEnabled(feature)
-    }
-
-    /** A trigger that is true while [feature] may not run. */
-    fun disabled(feature: AutomationFeature): Trigger = Trigger {
-        !isEnabled(feature)
-    }
-
-    /** [automatic] if [feature] may run, [manual] otherwise. */
-    inline fun <T> choose(
-        feature: AutomationFeature,
-        automatic: () -> T,
-        manual: () -> T,
-    ): T = if (isEnabled(feature)) automatic() else manual()
 
     /**
-     * Turns [features] off while [condition] holds, whatever the level, e.g.
-     * while a camera is disconnected. A later block with the same [reason]
-     * replaces this one.
+     * Keeps the level at [max] or below while [condition] holds, e.g. while a
+     * sensor is down. A later limit with the same [reason] replaces this one.
      */
-    fun blockWhile(
-        condition: () -> Boolean,
-        reason: String,
-        features: Iterable<AutomationFeature>,
-    ) {
-        blocks[reason] = Block(features.toSet(), condition)
+    fun limitWhile(condition: () -> Boolean, reason: String, max: L) {
+        require(max in levels) { "$max isn't a level of $name" }
+        limits[reason] = Limit(max, condition)
     }
 
-    fun blockWhile(
-        condition: () -> Boolean,
-        reason: String,
-        vararg features: AutomationFeature,
-    ) = blockWhile(condition, reason, features.asIterable())
+    /** Keeps the level at [max] or below until [removeLimit] with [reason]. */
+    fun limit(reason: String, max: L) = limitWhile({ true }, reason, max)
 
-    /** Turns [features] off until [unblock] is called with [reason]. */
-    fun block(reason: String, vararg features: AutomationFeature) =
-        blockWhile({ true }, reason, features.asIterable())
-
-    fun unblock(reason: String) {
-        blocks.remove(reason)
+    fun removeLimit(reason: String) {
+        limits.remove(reason)
     }
 
-    /** Reads the dashboard selection and logs the state. */
+    fun levelNamed(label: String): L? = levels.firstOrNull { it.label == label }
+
+    private val selection by lazy {
+        LoggedNetworkString("$TABLE/$name/Requested", requested.label)
+    }
+    private var lastSelected: String? = null
+
+    /** Syncs with the dashboard and logs. Called by [Automations.periodic]. */
     fun periodic() {
-        val selected = registered[selection.get()]
-        if (selected == null) {
-            selection.set(level.name)
-        } else if (selected != level) {
-            level = selected
-        }
+        val selected = selection.get()
+        if (selected != lastSelected)
+            levelNamed(selected)?.let { requested = it }
+        if (selected != requested.label) selection.set(requested.label)
+        lastSelected = requested.label
 
-        Logger.recordOutput("$TABLE/Current", level.name)
+        val prefix = "$TABLE/$name"
+        Logger.recordOutput("$prefix/Level", level.label)
+        Logger.recordOutput("$prefix/RequestedLevel", requested.label)
         Logger.recordOutput(
-            "$TABLE/Options",
-            registered.keys.toTypedArray<String>(),
-        )
-        val active = blocks.filterValues { it.active() }
-        Logger.recordOutput(
-            "$TABLE/ActiveBlocks",
-            active.keys.toTypedArray<String>(),
+            "$prefix/Options",
+            levels.map { it.label }.toTypedArray<String>(),
         )
         Logger.recordOutput(
-            "$TABLE/EnabledFeatures",
-            AutomationFeature.all
-                .filter(::isEnabled)
-                .map { it.label }
+            "$prefix/ActiveLimits",
+            limits
+                .filterValues { it.active() }
+                .map { (reason, limit) -> "$reason (≤ ${limit.max.label})" }
                 .toTypedArray<String>(),
         )
+    }
+
+    override fun toString() = "Automation($name: ${level.label})"
+
+    companion object {
+        internal const val TABLE = "Automation"
+
+        /** The `object` levels under a sealed interface, depth first. */
+        private fun objectsOf(type: KClass<*>): Set<Any> =
+            type.sealedSubclasses.flatMapTo(linkedSetOf()) { sub ->
+                sub.objectInstance?.let { setOf(it) } ?: objectsOf(sub)
+            }
     }
 }
