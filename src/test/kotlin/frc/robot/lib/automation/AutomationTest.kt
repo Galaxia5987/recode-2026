@@ -84,3 +84,32 @@ class AutomationTest {
         assertFalse(plain.isForced())
     }
 }
+
+class AutomationInitializationTest {
+    companion object {
+        val created = mutableListOf<String>()
+    }
+
+    sealed interface Level : AutomationLevel {
+        object Listed : Level {
+            init {
+                created += "Listed"
+            }
+        }
+
+        sealed interface Group : Level {
+            object Unlisted : Group {
+                init {
+                    created += "Unlisted"
+                }
+            }
+        }
+    }
+
+    @Test
+    fun `creating an automation creates every level of its sealed type`() {
+        assertEquals(emptyList(), created)
+        Automation<Level>(Level.Listed)
+        assertEquals(setOf("Listed", "Unlisted"), created.toSet())
+    }
+}
