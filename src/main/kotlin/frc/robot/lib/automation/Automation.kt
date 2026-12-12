@@ -13,19 +13,7 @@ import org.wpilib.command3.Scheduler
  *    ([AutomationLevel.isAvailable]).
  * 3. Otherwise, the first level.
  *
- * ```kotlin
- * val shooting =
- *     Automation("Shooting", Manual, AutoAim, AutoFire) {
- *         if (driver.manualButton) Manual else null // null: no override
- *     }
- *
- * if (shooting.atLeast(AutoAim)) turret.track()
- * when (val level = shooting.current) {
- *     Manual -> ...
- *     AutoAim -> ...
- *     AutoFire -> fireAfter(level.readyDebounce)
- * }
- * ```
+ * See README.md for examples.
  *
  * Every loop, the level and the [Reason] it was picked are logged at
  * `Automation/<name>/Level` and `Automation/<name>/Reason`.
