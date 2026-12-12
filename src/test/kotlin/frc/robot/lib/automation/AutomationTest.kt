@@ -9,8 +9,10 @@ import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
 class AutomationTest {
+    sealed interface Level : AutomationLevel<Level> {
+        override val automation
+            get() = Level
 
-    sealed interface Level : AutomationLevel {
         data object Manual : Level {
             override fun isAvailable() = false // Still the fallback
         }
@@ -28,9 +30,10 @@ class AutomationTest {
 
             val readyDebounce = 0.1
         }
-    }
 
-    private val automation = Automation<Level>(Manual, AutoAim, AutoFire)
+        companion object :
+            Automation<Level>({ listOf(Manual, AutoAim, AutoFire) })
+    }
 
     private fun set(aim: Boolean, fire: Boolean) {
         AutoAim.available = aim
@@ -40,25 +43,32 @@ class AutomationTest {
     @Test
     fun `picks the most automated available level`() {
         set(aim = true, fire = false)
-        assertEquals(AutoAim, automation.level)
+        assertEquals(AutoAim, Level.current)
         set(aim = true, fire = true)
-        assertEquals(AutoFire, automation.level)
-        assertEquals(0.1, (automation.level as AutoFire).readyDebounce)
+        assertEquals(AutoFire, Level.current)
+        assertEquals(0.1, (Level.current as AutoFire).readyDebounce)
         set(aim = false, fire = true)
-        assertEquals(AutoFire, automation.level)
+        assertEquals(AutoFire, Level.current)
     }
 
     @Test
     fun `falls back to the first level`() {
         set(aim = false, fire = false)
-        assertEquals(Manual, automation.level)
+        assertEquals(Manual, Level.current)
+        assertTrue(Manual.isActive)
     }
 
     @Test
-    fun `atLeast compares by order`() {
+    fun `atLeast and comparisons work on the interface and on levels`() {
         set(aim = true, fire = false)
-        assertTrue(automation.atLeast(Manual))
-        assertTrue(automation.atLeast(AutoAim))
-        assertFalse(automation.atLeast(AutoFire))
+        assertTrue(Level.atLeast(AutoAim))
+        assertFalse(Level.atLeast(AutoFire))
+
+        val level: Level = AutoAim
+        assertTrue(level.atLeast(Manual))
+        assertTrue(level >= AutoAim)
+        assertTrue(level < AutoFire)
+        assertTrue(AutoAim.isActive)
+        assertFalse(AutoFire.isActive)
     }
 }
