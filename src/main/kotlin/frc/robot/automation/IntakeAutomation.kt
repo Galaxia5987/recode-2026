@@ -9,9 +9,7 @@ import frc.robot.subsystems.objectDetection.ObjectDetection
 /** How much of collecting game pieces the robot does. */
 sealed interface IntakeLevel : AutomationLevel {
     /** The operator runs the intake. */
-    data object Manual : IntakeLevel {
-        override fun isAvailable() = true
-    }
+    data object Manual : IntakeLevel
 
     /** The robot steers towards the game piece object detection tracks. */
     data object Tracking : IntakeLevel {

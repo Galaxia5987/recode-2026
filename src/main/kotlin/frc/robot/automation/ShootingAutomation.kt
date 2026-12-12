@@ -11,15 +11,11 @@ import org.wpilib.units.measure.Time
 /** How much of aiming and firing the robot does. */
 sealed interface ShootingLevel : AutomationLevel {
     /** The operator picks presets. */
-    data object Manual : ShootingLevel {
-        override fun isAvailable() = true
-    }
+    data object Manual : ShootingLevel
 
+    // TODO: Override isAvailable: only while the robot's pose is trusted.
     /** The robot aims; the driver decides when to shoot. */
-    data object AutoAim : ShootingLevel {
-        // TODO: Available only while the robot's pose is trusted.
-        override fun isAvailable() = true
-    }
+    data object AutoAim : ShootingLevel
 
     /** The robot aims and fires as soon as the shot is ready. */
     data object AutoFire : ShootingLevel {

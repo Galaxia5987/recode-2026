@@ -3,28 +3,34 @@ package frc.robot.lib.automation
 import frc.robot.lib.automation.AutomationTest.Level.AutoAim
 import frc.robot.lib.automation.AutomationTest.Level.AutoFire
 import frc.robot.lib.automation.AutomationTest.Level.Manual
+import kotlin.test.BeforeTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
 class AutomationTest {
-
     sealed interface Level : AutomationLevel {
-        data object Manual : Level {
-            override fun isAvailable() = false // Still the fallback
+        var available: Boolean
+        var forced: Boolean
+
+        override fun isAvailable() = available
+
+        override fun isForced() = forced
+
+        object Manual : Level {
+            override var available = false
+            override var forced = false
         }
 
         object AutoAim : Level {
-            var available = false
-
-            override fun isAvailable() = available
+            override var available = false
+            override var forced = false
         }
 
         object AutoFire : Level {
-            var available = false
-
-            override fun isAvailable() = available
+            override var available = false
+            override var forced = false
 
             val readyDebounce = 0.1
         }
@@ -32,33 +38,49 @@ class AutomationTest {
 
     private val automation = Automation<Level>(Manual, AutoAim, AutoFire)
 
-    private fun set(aim: Boolean, fire: Boolean) {
-        AutoAim.available = aim
-        AutoFire.available = fire
+    @BeforeTest
+    fun reset() {
+        automation.levels.forEach {
+            it.available = false
+            it.forced = false
+        }
     }
 
     @Test
     fun `picks the most automated available level`() {
-        set(aim = true, fire = false)
-        assertEquals(AutoAim, automation.level)
-        set(aim = true, fire = true)
-        assertEquals(AutoFire, automation.level)
-        assertEquals(0.1, (automation.level as AutoFire).readyDebounce)
-        set(aim = false, fire = true)
-        assertEquals(AutoFire, automation.level)
+        AutoAim.available = true
+        assertEquals(AutoAim, automation.current)
+        AutoFire.available = true
+        assertEquals(AutoFire, automation.current)
+        assertEquals(0.1, (automation.current as AutoFire).readyDebounce)
     }
 
     @Test
     fun `falls back to the first level`() {
-        set(aim = false, fire = false)
-        assertEquals(Manual, automation.level)
+        assertEquals(Manual, automation.current)
+    }
+
+    @Test
+    fun `the least automated forced level wins over available ones`() {
+        AutoFire.available = true
+        AutoAim.forced = true
+        assertEquals(AutoAim, automation.current)
+        Manual.forced = true
+        assertEquals(Manual, automation.current)
     }
 
     @Test
     fun `atLeast compares by order`() {
-        set(aim = true, fire = false)
+        AutoAim.available = true
         assertTrue(automation.atLeast(Manual))
         assertTrue(automation.atLeast(AutoAim))
         assertFalse(automation.atLeast(AutoFire))
+    }
+
+    @Test
+    fun `defaults are available and not forced`() {
+        val plain = object : AutomationLevel {}
+        assertTrue(plain.isAvailable())
+        assertFalse(plain.isForced())
     }
 }

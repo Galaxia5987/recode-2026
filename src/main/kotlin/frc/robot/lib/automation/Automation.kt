@@ -1,21 +1,24 @@
 package frc.robot.lib.automation
 
 /**
- * Picks the most automated of its [levels] that is available.
+ * Picks the level in use from its [levels]:
+ * 1. The least automated level that is forced ([AutomationLevel.isForced]).
+ * 2. Otherwise, the most automated level that is available
+ *    ([AutomationLevel.isAvailable]).
+ * 3. Otherwise, the first level.
  *
  * ```kotlin
  * val shooting = Automation(Manual, AutoAim, AutoFire)
  *
  * if (shooting.atLeast(AutoAim)) turret.track()
- * when (val level = shooting.level) {
+ * when (val level = shooting.current) {
  *     Manual -> ...
  *     AutoAim -> ...
  *     AutoFire -> fireAfter(level.readyDebounce)
  * }
  * ```
  *
- * @param levels Every level, least automated first. If none is available, the
- *   first is used.
+ * @param levels Every level, least automated first.
  */
 class Automation<L : AutomationLevel>(vararg levels: L) {
     val levels: List<L> = levels.toList()
@@ -27,11 +30,14 @@ class Automation<L : AutomationLevel>(vararg levels: L) {
         }
     }
 
-    /** The most automated level that is available now. */
-    val level: L
-        get() = levels.lastOrNull { it.isAvailable() } ?: levels.first()
+    /** The level in use now. */
+    val current: L
+        get() =
+            levels.firstOrNull { it.isForced() }
+                ?: levels.lastOrNull { it.isAvailable() }
+                ?: levels.first()
 
     /** Whether the current level is [level] or more automated. */
     fun atLeast(level: L): Boolean =
-        levels.indexOf(this.level) >= levels.indexOf(level)
+        levels.indexOf(current) >= levels.indexOf(level)
 }
