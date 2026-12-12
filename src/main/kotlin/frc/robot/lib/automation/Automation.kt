@@ -6,133 +6,138 @@ import org.littletonrobotics.junction.networktables.LoggedNetworkString
 import org.wpilib.command3.Trigger
 
 /**
- * One part of the robot that can be automated to different degrees, with its
- * own sealed set of levels [L].
- *
+ * One part of the robot that can be automated in different ways. Its levels are
+ * the `object`s of the sealed interface [L] (see [AutomationLevel]); the
+ * behaviour lives in the levels, so code asks the current level what to do:
  * ```kotlin
- * object ShootingAutomation : Automation<ShootingAutomation.Level>(
- *     "Shooting", Level::class,
- *     levels = listOf(Level.Manual, Level.AutoAim, Level.AutoFire),
- *     default = Level.AutoAim,
- * ) {
- *     sealed interface Level : AutomationLevel {
- *         data object Manual : Level
- *         data object AutoAim : Level
- *         data object AutoFire : Level
- *     }
- * }
+ * object ShootingAutomation :
+ *     Automation<ShootingLevel>("Shooting", default = AutoAim, fallback = Manual)
  *
- * ShootingAutomation.atLeast(Level.AutoAim).whileTrue(turret.track())
- * val angle = when (ShootingAutomation.level) {
- *     Level.Manual -> HOOD_PRESET
- *     Level.AutoAim, Level.AutoFire -> table.hoodAngle(distance)
- * }
- * ShootingAutomation.limitWhile({ !vision.connected }, "No vision", Level.Manual)
+ * val angle = ShootingAutomation { hoodAngle(distance) }
+ * ShootingAutomation.trigger { tracksTarget }.whileTrue(turret.track())
+ * ShootingAutomation.whileIn<ShootingLevel.AutoFire>().and(ready).onTrue(shoot())
+ * ShootingAutomation.overrideWhile({ !vision.connected }, "No vision", Manual)
  * ```
  *
  * The [requested] level comes from the dashboard
- * (`Automation/<name>/Requested`) or from code. The effective [level] is the
- * requested one, lowered by any active [limitWhile] and by
- * [Automations.limitAllWhile].
+ * (`Automation/<name>/Requested`) or from code. The [level] in effect is the
+ * requested one unless an override is active: the first active [overrideWhile],
+ * else [fallback] while [Automations.fallbackAllWhile] holds.
  *
- * @param type The sealed interface of the levels, used to check that [levels]
- *   lists every one of them.
- * @param levels Every level, least automated first.
+ * @param default The level at startup.
+ * @param fallback The level that every automation drops to when
+ *   [Automations.fallbackAllWhile] holds, usually the most manual one.
+ * @param order Levels to list first on the dashboard, in this order. The others
+ *   follow in the order reflection gives (alphabetical).
+ * @param type The sealed interface [L]. Found on its own when the automation
+ *   extends `Automation<L>` directly.
  */
 abstract class Automation<L : AutomationLevel>(
     val name: String,
-    type: KClass<L>,
-    val levels: List<L>,
-    val default: L = levels.last(),
+    val default: L,
+    val fallback: L = default,
+    order: List<L> = emptyList(),
+    type: KClass<L>? = null,
 ) {
-    private class Limit<L>(val max: L, val active: () -> Boolean)
+    private class Override<L>(val level: L, val active: () -> Boolean)
 
-    private val limits = linkedMapOf<String, Limit<L>>()
+    private val overrides = linkedMapOf<String, Override<L>>()
+
+    /** The sealed interface of the levels. */
+    val type: KClass<L> = type ?: levelType()
+
+    /** Every `object` level: [order] first, then the rest. */
+    @Suppress("UNCHECKED_CAST")
+    val levels: List<L> =
+        (order + objectsOf(this.type).map { it as L }).distinct()
 
     init {
-        require(levels.isNotEmpty()) { "$name has no levels" }
-        require(levels.toSet().size == levels.size) {
-            "$name lists a level twice: $levels"
+        require(this.type.isSealed) {
+            "$name's level type ${this.type} isn't sealed"
         }
+        require(levels.isNotEmpty()) { "$name has no object levels" }
         require(levels.map { it.label }.toSet().size == levels.size) {
             "$name has two levels with the same label: $levels"
         }
-        val declared = objectsOf(type)
-        require(declared == levels.toSet()) {
-            "$name must list every level of ${type.simpleName} once. " +
-                "Missing: ${declared - levels.toSet()}"
-        }
-        require(default in levels) { "$name's default $default isn't a level" }
         Automations.register(this)
     }
 
-    /** The level asked for, before limits. Setting it updates the dashboard. */
+    /** The level asked for, before overrides. */
     var requested: L = default
 
-    /** The level in effect: [requested], lowered by every active limit. */
+    /** The level in effect. */
     val level: L
-        get() {
-            var index = indexOf(requested)
-            for (limit in limits.values) {
-                if (limit.active()) index = minOf(index, indexOf(limit.max))
-            }
-            if (Automations.isLimited()) index = 0
-            return levels[index]
-        }
+        get() =
+            overrides.values.firstOrNull { it.active() }?.level
+                ?: if (Automations.isFallingBack()) fallback else requested
 
-    /** The position of [level], 0 for the least automated. */
-    fun indexOf(level: L): Int = levels.indexOf(level)
+    /** Runs [block] on the level in effect: `Shooting { hoodAngle(d) }`. */
+    inline operator fun <T> invoke(block: L.() -> T): T = level.block()
 
-    fun isAtLeast(level: L): Boolean = indexOf(this.level) >= indexOf(level)
-
-    fun isAtMost(level: L): Boolean = indexOf(this.level) <= indexOf(level)
-
+    /** Whether the level in effect is [level]. */
     fun isAt(level: L): Boolean = this.level == level
 
-    /** True while the effective level is [level] or above. */
-    fun atLeast(level: L): Trigger = Trigger { isAtLeast(level) }
+    /** Whether the level in effect is an [S], a level or a group of levels. */
+    inline fun <reified S : L> isIn(): Boolean = level is S
 
-    /** True while the effective level is [level] or below. */
-    fun atMost(level: L): Trigger = Trigger { isAtMost(level) }
-
-    /** True while the effective level is exactly [level]. */
+    /** True while the level in effect is [level]. */
     fun at(level: L): Trigger = Trigger { isAt(level) }
 
-    /** True while [predicate] holds for the effective level. */
-    fun whenever(predicate: (L) -> Boolean): Trigger = Trigger {
-        predicate(level)
+    /** True while the level in effect is an [S]. */
+    inline fun <reified S : L> whileIn(): Trigger = Trigger { isIn<S>() }
+
+    /** True while [predicate] holds for the level in effect. */
+    fun trigger(predicate: L.() -> Boolean): Trigger = Trigger {
+        level.predicate()
     }
 
     /**
-     * Keeps the level at [max] or below while [condition] holds, e.g. while a
-     * sensor is down. A later limit with the same [reason] replaces this one.
+     * Uses [level] instead of the requested one while [condition] holds, e.g.
+     * while a sensor is down. The first active override, in the order they were
+     * added, wins. Adding one with the same [reason] replaces it.
      */
-    fun limitWhile(condition: () -> Boolean, reason: String, max: L) {
-        require(max in levels) { "$max isn't a level of $name" }
-        limits[reason] = Limit(max, condition)
+    fun overrideWhile(condition: () -> Boolean, reason: String, level: L) {
+        overrides[reason] = Override(level, condition)
     }
 
-    /** Keeps the level at [max] or below until [removeLimit] with [reason]. */
-    fun limit(reason: String, max: L) = limitWhile({ true }, reason, max)
+    /** Uses [level] until [removeOverride] with [reason]. */
+    fun override(reason: String, level: L) =
+        overrideWhile({ true }, reason, level)
 
-    fun removeLimit(reason: String) {
-        limits.remove(reason)
+    fun removeOverride(reason: String) {
+        overrides.remove(reason)
     }
 
     fun levelNamed(label: String): L? = levels.firstOrNull { it.label == label }
+
+    private var applied: L? = null
+
+    /**
+     * Calls [AutomationLevel.onExit] and [AutomationLevel.onEnter] on a change.
+     */
+    fun updateLevel() {
+        val current = level
+        if (current != applied) {
+            applied?.onExit()
+            applied = current
+            current.onEnter()
+        }
+    }
 
     private val selection by lazy {
         LoggedNetworkString("$TABLE/$name/Requested", requested.label)
     }
     private var lastSelected: String? = null
 
-    /** Syncs with the dashboard and logs. Called by [Automations.periodic]. */
+    /** Syncs with the dashboard, runs level changes and logs. */
     fun periodic() {
         val selected = selection.get()
         if (selected != lastSelected)
             levelNamed(selected)?.let { requested = it }
         if (selected != requested.label) selection.set(requested.label)
         lastSelected = requested.label
+
+        updateLevel()
 
         val prefix = "$TABLE/$name"
         Logger.recordOutput("$prefix/Level", level.label)
@@ -142,23 +147,38 @@ abstract class Automation<L : AutomationLevel>(
             levels.map { it.label }.toTypedArray<String>(),
         )
         Logger.recordOutput(
-            "$prefix/ActiveLimits",
-            limits
+            "$prefix/ActiveOverrides",
+            overrides
                 .filterValues { it.active() }
-                .map { (reason, limit) -> "$reason (≤ ${limit.max.label})" }
+                .map { (reason, o) -> "$reason (${o.level.label})" }
                 .toTypedArray<String>(),
         )
     }
 
     override fun toString() = "Automation($name: ${level.label})"
 
+    /** `L` from `object X : Automation<L>(...)`. */
+    @Suppress("UNCHECKED_CAST")
+    private fun levelType(): KClass<L> =
+        this::class
+            .supertypes
+            .firstOrNull { it.classifier == Automation::class }
+            ?.arguments
+            ?.firstOrNull()
+            ?.type
+            ?.classifier as? KClass<L>
+            ?: error("Can't tell $name's level type; pass it as `type`")
+
     companion object {
         internal const val TABLE = "Automation"
 
-        /** The `object` levels under a sealed interface, depth first. */
-        private fun objectsOf(type: KClass<*>): Set<Any> =
-            type.sealedSubclasses.flatMapTo(linkedSetOf()) { sub ->
-                sub.objectInstance?.let { setOf(it) } ?: objectsOf(sub)
-            }
+        /** The `object`s under a sealed type, depth first. */
+        private fun objectsOf(type: KClass<*>): List<Any> =
+            type.sealedSubclasses
+                .flatMap { sub ->
+                    sub.objectInstance?.let { listOf(it) }
+                        ?: if (sub.isSealed) objectsOf(sub) else emptyList()
+                }
+                .distinct()
     }
 }

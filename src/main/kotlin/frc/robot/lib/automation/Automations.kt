@@ -8,7 +8,7 @@ import org.littletonrobotics.junction.Logger
  */
 object Automations {
     private val registered = linkedMapOf<String, Automation<*>>()
-    private val globalLimits = linkedMapOf<String, () -> Boolean>()
+    private val fallbacks = linkedMapOf<String, () -> Boolean>()
 
     val all: Collection<Automation<*>>
         get() = registered.values
@@ -20,25 +20,25 @@ object Automations {
     }
 
     /**
-     * Drops every automation to its lowest level while [condition] holds, e.g.
-     * a driver override button.
+     * Drops every automation to its [Automation.fallback] while [condition]
+     * holds, e.g. a driver override button.
      */
-    fun limitAllWhile(condition: () -> Boolean, reason: String) {
-        globalLimits[reason] = condition
+    fun fallbackAllWhile(condition: () -> Boolean, reason: String) {
+        fallbacks[reason] = condition
     }
 
-    fun removeGlobalLimit(reason: String) {
-        globalLimits.remove(reason)
+    fun removeFallback(reason: String) {
+        fallbacks.remove(reason)
     }
 
-    fun isLimited(): Boolean = globalLimits.values.any { it() }
+    fun isFallingBack(): Boolean = fallbacks.values.any { it() }
 
     /** Call once a loop, before the scheduler runs. */
     fun periodic() {
         all.forEach { it.periodic() }
         Logger.recordOutput(
-            "${Automation.TABLE}/GlobalLimits",
-            globalLimits.filterValues { it() }.keys.toTypedArray<String>(),
+            "${Automation.TABLE}/ActiveFallbacks",
+            fallbacks.filterValues { it() }.keys.toTypedArray<String>(),
         )
     }
 }
