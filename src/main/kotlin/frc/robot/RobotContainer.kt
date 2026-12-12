@@ -1,8 +1,5 @@
 package frc.robot
 
-import frc.robot.automation.DriveAutomation
-import frc.robot.automation.IntakeAutomation
-import frc.robot.automation.ShootingAutomation
 import frc.robot.autonomous.Autos
 import frc.robot.lib.AutoChooser
 import frc.robot.lib.BasicAlerts
@@ -29,11 +26,6 @@ object RobotContainer {
     init {
         drive // Ensure Drive is initialized
         autoChooser = AutoChooser()
-
-        // Registers the automations, so they show on the dashboard
-        DriveAutomation
-        IntakeAutomation
-        ShootingAutomation
 
         registerAutoCommands()
         configureButtonBindings()

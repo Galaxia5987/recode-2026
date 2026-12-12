@@ -4,7 +4,6 @@
 package frc.robot
 
 import frc.robot.lib.BetterPoseEstimator
-import frc.robot.lib.automation.Automations
 import frc.robot.lib.extensions.CacheManager
 import frc.robot.lib.extensions.enableAutoLogOutputFor
 import frc.robot.lib.extensions.toPose3d
@@ -94,7 +93,6 @@ class Robot : LoggedRobot() {
      */
     override fun robotPeriodic() {
         CacheManager.invalidateAll()
-        Automations.periodic()
         Scheduler.getDefault().run()
         Logger.recordOutput("Scheduler", Scheduler.getDefault())
     }

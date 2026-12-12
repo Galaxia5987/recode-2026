@@ -1,8 +1,7 @@
 package frc.robot.lib.automation
 
-import frc.robot.lib.automation.AutomationTest.Level.Auto
-import frc.robot.lib.automation.AutomationTest.Level.Auto.AutoAim
-import frc.robot.lib.automation.AutomationTest.Level.Auto.AutoFire
+import frc.robot.lib.automation.AutomationTest.Level.AutoAim
+import frc.robot.lib.automation.AutomationTest.Level.AutoFire
 import frc.robot.lib.automation.AutomationTest.Level.Manual
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -10,98 +9,56 @@ import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
 class AutomationTest {
+
     sealed interface Level : AutomationLevel {
-        val tracksTarget: Boolean
-
         data object Manual : Level {
-            override val tracksTarget = false
-            var entered = 0
-
-            override fun onEnter() {
-                entered++
-            }
+            override fun isAvailable() = false // Still the fallback
         }
 
-        sealed interface Auto : Level {
-            override val tracksTarget
-                get() = true
+        object AutoAim : Level {
+            var available = false
 
-            data object AutoAim : Auto
-
-            data object AutoFire : Auto {
-                val readyDebounce = 0.1
-            }
+            override fun isAvailable() = available
         }
 
-        /** Not an object, so only settable from code. */
-        data class Custom(override val tracksTarget: Boolean) : Level
+        object AutoFire : Level {
+            var available = false
+
+            override fun isAvailable() = available
+
+            val readyDebounce = 0.1
+        }
     }
 
-    object Shooting :
-        Automation<Level>(
-            "TestShooting",
-            default = AutoAim,
-            fallback = Manual,
-            order = listOf(Manual),
-        )
+    private val automation = Automation<Level>(Manual, AutoAim, AutoFire)
 
-    @Test
-    fun `finds object levels in the sealed hierarchy`() {
-        assertEquals(Level::class, Shooting.type)
-        assertEquals(listOf(Manual, AutoAim, AutoFire), Shooting.levels)
-        assertEquals(AutoFire, Shooting.levelNamed("AutoFire"))
+    private fun set(aim: Boolean, fire: Boolean) {
+        AutoAim.available = aim
+        AutoFire.available = fire
     }
 
     @Test
-    fun `levels carry behaviour and extra members`() {
-        Shooting.requested = AutoFire
-        assertTrue(Shooting { tracksTarget })
-        assertTrue(Shooting.isIn<Auto>())
-        assertEquals(0.1, (Shooting.level as? AutoFire)?.readyDebounce)
-
-        Shooting.requested = Level.Custom(tracksTarget = false)
-        assertFalse(Shooting { tracksTarget })
-        assertFalse(Shooting.isIn<Auto>())
+    fun `picks the most automated available level`() {
+        set(aim = true, fire = false)
+        assertEquals(AutoAim, automation.level)
+        set(aim = true, fire = true)
+        assertEquals(AutoFire, automation.level)
+        assertEquals(0.1, (automation.level as AutoFire).readyDebounce)
+        set(aim = false, fire = true)
+        assertEquals(AutoFire, automation.level)
     }
 
     @Test
-    fun `overrides and fallback replace the requested level`() {
-        Shooting.requested = AutoFire
-        var noVision = true
-        Shooting.overrideWhile({ noVision }, "No vision", AutoAim)
-        assertEquals(AutoAim, Shooting.level)
-        noVision = false
-        assertEquals(AutoFire, Shooting.level)
-        Shooting.removeOverride("No vision")
-
-        Automations.fallbackAllWhile({ true }, "Override")
-        assertEquals(Manual, Shooting.level)
-        Automations.removeFallback("Override")
-        assertEquals(AutoFire, Shooting.level)
+    fun `falls back to the first level`() {
+        set(aim = false, fire = false)
+        assertEquals(Manual, automation.level)
     }
 
     @Test
-    fun `onEnter runs when the level changes`() {
-        Shooting.requested = AutoAim
-        Shooting.updateLevel()
-        val before = Manual.entered
-        Shooting.requested = Manual
-        Shooting.updateLevel()
-        Shooting.updateLevel()
-        assertEquals(before + 1, Manual.entered)
-    }
-
-    @Test
-    fun `when over levels is exhaustive`() {
-        fun describe(level: Level) =
-            when (level) {
-                Manual -> "manual"
-                is Auto -> "auto"
-                is Level.Custom -> "custom"
-            }
-        assertEquals(
-            listOf("manual", "auto", "auto"),
-            Shooting.levels.map(::describe),
-        )
+    fun `atLeast compares by order`() {
+        set(aim = true, fire = false)
+        assertTrue(automation.atLeast(Manual))
+        assertTrue(automation.atLeast(AutoAim))
+        assertFalse(automation.atLeast(AutoFire))
     }
 }
