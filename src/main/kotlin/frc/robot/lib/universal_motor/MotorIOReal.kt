@@ -1,5 +1,6 @@
 package frc.robot.lib.universal_motor
 
+import com.ctre.phoenix6.BaseStatusSignal
 import com.ctre.phoenix6.CANBus
 import com.ctre.phoenix6.configs.TalonFXConfiguration
 import com.ctre.phoenix6.controls.ControlRequest
@@ -42,6 +43,27 @@ class MotorIOReal(
             motionMagicConfigs = config.MotionMagic,
         )
 
+    // Fetched once; refreshed together in [updateInputs] with one call
+    // instead of one blocking refresh per signal.
+    private val supplyCurrent = motor.supplyCurrent
+    private val statorCurrent = motor.statorCurrent
+    private val motorVoltage = motor.motorVoltage
+    private val velocity = motor.velocity
+    private val position = motor.position
+    private val controlMode = motor.controlMode
+
+    private val signals: Array<BaseStatusSignal> =
+        buildList {
+                if (logConfig.current) add(supplyCurrent)
+                if (logConfig.statorCurrent) add(statorCurrent)
+                if (logConfig.voltage) add(motorVoltage)
+                if (logConfig.velocity) add(velocity)
+                if (logConfig.position || logConfig.absoluteEncoder)
+                    add(position)
+                if (logConfig.controlRequest) add(controlMode)
+            }
+            .toTypedArray()
+
     init {
         motor.configurator.apply(config)
     }
@@ -59,20 +81,24 @@ class MotorIOReal(
     }
 
     override fun updateInputs() {
-        if (logConfig.current) inputs.current = motor.supplyCurrent.value
-        if (logConfig.statorCurrent)
-            inputs.statorCurrent = motor.statorCurrent.value
-        if (logConfig.voltage) inputs.voltage = motor.motorVoltage.value
-        if (logConfig.velocity) inputs.velocity = motor.velocity.value
-        if (logConfig.absoluteEncoder)
-            inputs.absoluteEncoderPositionNoOffset =
-                motor.position.value - absoluteEncoderOffset
-        if (logConfig.position) {
-            inputs.position = motor.position.value
-            inputs.distance = inputs.position.toDistance(diameter, gearRatio)
+        if (signals.isNotEmpty()) BaseStatusSignal.refreshAll(*signals)
+
+        if (logConfig.current) inputs.current = supplyCurrent.value
+        if (logConfig.statorCurrent) inputs.statorCurrent = statorCurrent.value
+        if (logConfig.voltage) inputs.voltage = motorVoltage.value
+        if (logConfig.velocity) inputs.velocity = velocity.value
+        if (logConfig.position || logConfig.absoluteEncoder) {
+            val angle = position.value
+            if (logConfig.absoluteEncoder)
+                inputs.absoluteEncoderPositionNoOffset =
+                    angle - absoluteEncoderOffset
+            if (logConfig.position) {
+                inputs.position = angle
+                inputs.distance = angle.toDistance(diameter, gearRatio)
+            }
         }
         if (logConfig.controlRequest) {
-            inputs.controlModeValue = motor.controlMode.value.value
+            inputs.controlModeValue = controlMode.value.value
         }
 
         if (gains.updatePIDGains()) {
