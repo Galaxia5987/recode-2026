@@ -47,6 +47,11 @@ open class Vision(
 
     private var lastOdometryResetTimeStamp = -1.0
 
+    // Timestamp of the last observation passed to the estimator, per camera.
+    // The inputs keep the last observation (and log it) on loops with no new
+    // frame; it must not be fused again.
+    private val lastFusedTimestamps = DoubleArray(ios.size) { Double.NaN }
+
     private fun PoseObservation.isInvalid(): Boolean =
         tagCount == 0 || // Must have at least one tag
             (tagCount == 1 &&
@@ -87,6 +92,9 @@ open class Vision(
                 invalidPosesBuffer[invalidPosesCount++] = estimatedPose.pose
                 continue
             }
+
+            if (estimatedPose.timestamp == lastFusedTimestamps[i]) continue
+            lastFusedTimestamps[i] = estimatedPose.timestamp
 
             val tagCountDouble = estimatedPose.tagCount.toDouble()
             val avgDist = estimatedPose.averageTagDistance
