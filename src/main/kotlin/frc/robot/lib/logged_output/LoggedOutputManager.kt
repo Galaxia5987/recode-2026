@@ -225,16 +225,12 @@ object LoggedOutputManager {
                         value().ifNotNull { recordOutput(key, it as String) }
                     }
                 else -> {
-                    var reported = false
                     addRunnable(key) {
                         value().ifNotNull {
                             try {
                                 recordOutput(key, it as WPISerializable)
                             } catch (e: ClassCastException) {
-                                if (!reported) {
-                                    reported = true
-                                    reportUnsupported("type", type, key)
-                                }
+                                reportUnsupported("type", type, key)
                             }
                         }
                     }
@@ -298,7 +294,6 @@ object LoggedOutputManager {
                         }
                     }
                 else -> {
-                    var reported = false
                     addRunnable(key) {
                         value().ifNotNull {
                             try {
@@ -307,14 +302,11 @@ object LoggedOutputManager {
                                     *it as Array<StructSerializable?>,
                                 )
                             } catch (e: ClassCastException) {
-                                if (!reported) {
-                                    reported = true
-                                    reportUnsupported(
-                                        "array type",
-                                        componentType,
-                                        key,
-                                    )
-                                }
+                                reportUnsupported(
+                                    "array type",
+                                    componentType,
+                                    key,
+                                )
                             }
                         }
                     }
@@ -388,7 +380,6 @@ object LoggedOutputManager {
                         }
                     }
                 else -> {
-                    var reported = false
                     addRunnable(key) {
                         value().ifNotNull {
                             try {
@@ -397,14 +388,11 @@ object LoggedOutputManager {
                                     it as Array<Array<StructSerializable>>,
                                 )
                             } catch (e: ClassCastException) {
-                                if (!reported) {
-                                    reported = true
-                                    reportUnsupported(
-                                        "2D array type",
-                                        componentType,
-                                        key,
-                                    )
-                                }
+                                reportUnsupported(
+                                    "2D array type",
+                                    componentType,
+                                    key,
+                                )
                             }
                         }
                     }
