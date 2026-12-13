@@ -108,7 +108,9 @@ open class VisionIOPhotonVision(
                     }
                 }
 
-                inputs.estimatedPose = observation!!
+                // Keep the previous observation if the tag is not in the
+                // field layout.
+                if (observation != null) inputs.estimatedPose = observation
             } else {
                 inputs.estimatedPose = null
             }
