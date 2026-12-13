@@ -5,6 +5,7 @@ import com.ctre.phoenix6.configs.Slot0Configs
 import frc.robot.lib.extensions.get
 import frc.robot.lib.extensions.rps
 import frc.robot.lib.extensions.rps_squared
+import org.littletonrobotics.junction.networktables.LoggedNetworkNumber
 import org.wpilib.units.measure.AngularAcceleration
 import org.wpilib.units.measure.AngularVelocity
 
@@ -129,7 +130,7 @@ class LoggedNetworkGains(
         }
 
         private val logger =
-            if (isActive) TunableNumber("$path/$subPath", initialValue)
+            if (isActive) LoggedNetworkNumber("$path/$subPath", initialValue)
             else null
         var value: Double = initialValue
             private set
