@@ -6,7 +6,7 @@ import frc.robot.lib.ifNotNull
 import frc.robot.lib.logged_output.generated.registerAllLoggedOutputs
 import frc.robot.logLevel
 import java.util.function.*
-import kotlin.reflect.KFunction
+import kotlin.reflect.KFunction0
 import kotlin.reflect.KProperty0
 import kotlin.reflect.jvm.javaGetter
 import kotlin.reflect.jvm.javaMethod
@@ -74,19 +74,15 @@ object LoggedOutputManager {
     fun <T> registerMethod(
         key: String,
         level: LogLevel,
-        function: KFunction<T>,
+        function: KFunction0<T>,
         path: String = "",
     ) {
-        if (function.parameters.isNotEmpty()) {
-            throw IllegalArgumentException(
-                "Only zero-arg functions are supported: $key"
-            )
-        }
-
         val declaringClass =
             function.javaMethod?.declaringClass?.simpleName ?: "<top-level>"
         val actualKey = makeKey(key, path, function.name, declaringClass)
-        register(actualKey, level, function::call)
+        // `function::invoke` calls the function directly; `function::call`
+        // would go through reflection on every loop.
+        register(actualKey, level, function::invoke)
     }
 
     // Taken from advantageKit's `AutoLogOutputManager`,
@@ -130,20 +126,20 @@ object LoggedOutputManager {
                     addRunnable(key) {
                         value().ifNotNull { recordOutput(key, it as Double) }
                     }
-                type == String::class.javaPrimitiveType ->
+                type == String::class.java ->
                     addRunnable(key) {
                         value().ifNotNull { recordOutput(key, it as String?) }
                     }
                 type == LoggedMechanism2d::class.java ->
                     addRunnable(key) {
                         value().ifNotNull {
-                            recordOutput(key, value() as LoggedMechanism2d?)
+                            recordOutput(key, it as LoggedMechanism2d)
                         }
                     }
                 type == Color::class.java ->
                     addRunnable(key) {
                         value().ifNotNull {
-                            recordOutput(key, (value() as Color).toHexString())
+                            recordOutput(key, (it as Color).toHexString())
                         }
                     }
                 type.isEnum -> {
@@ -154,14 +150,16 @@ object LoggedOutputManager {
                             ) && !it.isSynthetic
                         }
                     constants.forEach { it.trySetAccessible() }
+                    // Built once, not on every loop.
+                    val subKeys = constants.map { "$key/${it.name}" }
                     addRunnable(key) {
                         value().ifNotNull {
                             val enum = (it as Enum<*>)
                             recordOutput(key, enum.name)
-                            constants.forEach { constant ->
+                            constants.forEachIndexed { index, constant ->
                                 try {
                                     val value = constant.get(it)
-                                    val subKey = "$key/${constant.name}"
+                                    val subKey = subKeys[index]
                                     when (value) {
                                         is Number ->
                                             recordOutput(
@@ -227,17 +225,16 @@ object LoggedOutputManager {
                         value().ifNotNull { recordOutput(key, it as String) }
                     }
                 else -> {
+                    var reported = false
                     addRunnable(key) {
                         value().ifNotNull {
                             try {
-
-                                recordOutput(key, value() as WPISerializable)
+                                recordOutput(key, it as WPISerializable)
                             } catch (e: ClassCastException) {
-                                DriverStationErrors.reportError(
-                                    "[LoggedOutputManager] Auto serialization is not supported for type " +
-                                        type.getSimpleName(),
-                                    false,
-                                )
+                                if (!reported) {
+                                    reported = true
+                                    reportUnsupported("type", type, key)
+                                }
                             }
                         }
                     }
@@ -249,59 +246,75 @@ object LoggedOutputManager {
             when {
                 componentType == Byte::class.javaPrimitiveType ->
                     addRunnable(key) {
-                        value().ifNotNull {
-                            recordOutput(key, it as ByteArray?)
-                        }
+                        value().ifNotNull { recordOutput(key, it as ByteArray) }
                     }
                 componentType == Boolean::class.javaPrimitiveType ->
                     addRunnable(key) {
-                        value().ifNotNull { recordOutput(key, it as Boolean) }
+                        value().ifNotNull {
+                            recordOutput(key, it as BooleanArray)
+                        }
                     }
                 componentType == Int::class.javaPrimitiveType ->
                     addRunnable(key) {
-                        value().ifNotNull { recordOutput(key, it as Int) }
+                        value().ifNotNull { recordOutput(key, it as IntArray) }
                     }
                 componentType == Long::class.javaPrimitiveType ->
                     addRunnable(key) {
-                        value().ifNotNull { recordOutput(key, it as Long) }
+                        value().ifNotNull { recordOutput(key, it as LongArray) }
                     }
                 componentType == Float::class.javaPrimitiveType ->
                     addRunnable(key) {
-                        value().ifNotNull { recordOutput(key, it as Float) }
+                        value().ifNotNull {
+                            recordOutput(key, it as FloatArray)
+                        }
                     }
                 componentType == Double::class.javaPrimitiveType ->
                     addRunnable(key) {
-                        value().ifNotNull { recordOutput(key, it as Double) }
+                        value().ifNotNull {
+                            recordOutput(key, it as DoubleArray)
+                        }
                     }
-                componentType == String::class.javaPrimitiveType ->
+                componentType == String::class.java ->
                     addRunnable(key) {
-                        value().ifNotNull { recordOutput(key, it as String?) }
+                        value().ifNotNull {
+                            recordOutput(key, it as Array<String>)
+                        }
                     }
                 componentType.isEnum ->
                     addRunnable(key) {
                         value().ifNotNull {
-                            recordOutput(key, (it as Enum<*>).name)
+                            recordOutput(
+                                key,
+                                (it as Array<*>)
+                                    .map { e -> (e as Enum<*>).name }
+                                    .toTypedArray(),
+                            )
                         }
                     }
                 componentType.isRecord ->
                     addRunnable(key) {
-                        value().ifNotNull { recordOutput(key, it as Record) }
+                        value().ifNotNull {
+                            recordOutput(key, *it as Array<Record>)
+                        }
                     }
                 else -> {
+                    var reported = false
                     addRunnable(key) {
                         value().ifNotNull {
                             try {
-
                                 recordOutput(
                                     key,
-                                    *value() as Array<StructSerializable?>,
+                                    *it as Array<StructSerializable?>,
                                 )
                             } catch (e: ClassCastException) {
-                                DriverStationErrors.reportError(
-                                    "[LoggedOutputManager] Auto serialization is not supported for array type " +
-                                        componentType.getSimpleName(),
-                                    false,
-                                )
+                                if (!reported) {
+                                    reported = true
+                                    reportUnsupported(
+                                        "array type",
+                                        componentType,
+                                        key,
+                                    )
+                                }
                             }
                         }
                     }
@@ -314,58 +327,84 @@ object LoggedOutputManager {
                 componentType == Byte::class.javaPrimitiveType ->
                     addRunnable(key) {
                         value().ifNotNull {
-                            recordOutput(key, it as ByteArray?)
+                            recordOutput(key, it as Array<ByteArray>)
                         }
                     }
                 componentType == Boolean::class.javaPrimitiveType ->
                     addRunnable(key) {
-                        value().ifNotNull { recordOutput(key, it as Boolean) }
+                        value().ifNotNull {
+                            recordOutput(key, it as Array<BooleanArray>)
+                        }
                     }
                 componentType == Int::class.javaPrimitiveType ->
                     addRunnable(key) {
-                        value().ifNotNull { recordOutput(key, it as Int) }
+                        value().ifNotNull {
+                            recordOutput(key, it as Array<IntArray>)
+                        }
                     }
                 componentType == Long::class.javaPrimitiveType ->
                     addRunnable(key) {
-                        value().ifNotNull { recordOutput(key, it as Long) }
+                        value().ifNotNull {
+                            recordOutput(key, it as Array<LongArray>)
+                        }
                     }
                 componentType == Float::class.javaPrimitiveType ->
                     addRunnable(key) {
-                        value().ifNotNull { recordOutput(key, it as Float) }
+                        value().ifNotNull {
+                            recordOutput(key, it as Array<FloatArray>)
+                        }
                     }
                 componentType == Double::class.javaPrimitiveType ->
                     addRunnable(key) {
-                        value().ifNotNull { recordOutput(key, it as Double) }
+                        value().ifNotNull {
+                            recordOutput(key, it as Array<DoubleArray>)
+                        }
                     }
-                componentType == String::class.javaPrimitiveType ->
+                componentType == String::class.java ->
                     addRunnable(key) {
-                        value().ifNotNull { recordOutput(key, it as String?) }
+                        value().ifNotNull {
+                            recordOutput(key, it as Array<Array<String>>)
+                        }
                     }
                 componentType.isEnum ->
                     addRunnable(key) {
                         value().ifNotNull {
-                            recordOutput(key, (it as Enum<*>).name)
+                            recordOutput(
+                                key,
+                                (it as Array<*>)
+                                    .map { row ->
+                                        (row as Array<*>)
+                                            .map { e -> (e as Enum<*>).name }
+                                            .toTypedArray()
+                                    }
+                                    .toTypedArray(),
+                            )
                         }
                     }
                 componentType.isRecord ->
                     addRunnable(key) {
-                        value().ifNotNull { recordOutput(key, it as Record) }
+                        value().ifNotNull {
+                            recordOutput(key, it as Array<Array<Record>>)
+                        }
                     }
                 else -> {
+                    var reported = false
                     addRunnable(key) {
                         value().ifNotNull {
                             try {
-
                                 recordOutput(
                                     key,
-                                    it as Array<Array<StructSerializable>?>?,
+                                    it as Array<Array<StructSerializable>>,
                                 )
                             } catch (e: ClassCastException) {
-                                DriverStationErrors.reportError(
-                                    ("[LoggedOutputManager] Auto serialization is not supported for 2D array type " +
-                                        componentType.getSimpleName()),
-                                    false,
-                                )
+                                if (!reported) {
+                                    reported = true
+                                    reportUnsupported(
+                                        "2D array type",
+                                        componentType,
+                                        key,
+                                    )
+                                }
                             }
                         }
                     }
@@ -373,4 +412,11 @@ object LoggedOutputManager {
             }
         }
     }
+
+    private fun reportUnsupported(kind: String, type: Class<*>, key: String) =
+        DriverStationErrors.reportError(
+            "[LoggedOutputManager] Auto serialization is not supported for " +
+                "$kind ${type.simpleName} ($key)",
+            false,
+        )
 }
