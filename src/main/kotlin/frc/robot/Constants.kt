@@ -11,6 +11,15 @@ const val LOOP_TIME = 0.02 // [s]
 
 val logLevel = LogLevel.DEBUG
 
+/**
+ * Whether tunable values (gains, limits) are published to the dashboard and
+ * read back each loop. Off at [LogLevel.COMP] or when the FMS is attached at
+ * startup; then every tunable keeps its default value.
+ */
+val TUNING_ENABLED: Boolean =
+    (logLevel == LogLevel.DEBUG || logLevel == LogLevel.DEV) &&
+        !RobotState.isFMSAttached()
+
 @LoggedOutput(LogLevel.COMP)
 val CURRENT_MODE: Mode
     get() =

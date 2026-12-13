@@ -1,7 +1,7 @@
 package frc.robot.subsystems.drive
 
 import frc.robot.lib.LoggedNetworkGains
-import org.littletonrobotics.junction.networktables.LoggedNetworkNumber
+import frc.robot.lib.TunableNumber
 import org.team5987.annotation.LogLevel
 import org.team5987.annotation.LoggedOutput
 import org.wpilib.command3.Trigger
@@ -21,14 +21,14 @@ private val yGains = LoggedNetworkGains("Y Gains", kP = 5.0, kD = 0.1)
 
 private val thetaGains = LoggedNetworkGains("Theta Gains", kP = 4.0, kD = 0.15)
 private val linearMaxVelocity =
-    LoggedNetworkNumber("$TUNING_PATH/linearMaxVelocity", 40.0)
+    TunableNumber("$TUNING_PATH/linearMaxVelocity", 40.0)
 private val linearMaxAcceleration =
-    LoggedNetworkNumber("$TUNING_PATH/linearMaxAcceleration", 60.0)
+    TunableNumber("$TUNING_PATH/linearMaxAcceleration", 60.0)
 
 private var rotationalMaxVelocity =
-    LoggedNetworkNumber("$TUNING_PATH/rotationMaxVelocity", 80.0)
+    TunableNumber("$TUNING_PATH/rotationMaxVelocity", 80.0)
 private var rotationalMaxAcceleration =
-    LoggedNetworkNumber("$TUNING_PATH/rotationMaxAcceleration", 100.0)
+    TunableNumber("$TUNING_PATH/rotationMaxAcceleration", 100.0)
 
 private val linearLimits
     get() = Constraints(linearMaxVelocity.get(), linearMaxAcceleration.get())

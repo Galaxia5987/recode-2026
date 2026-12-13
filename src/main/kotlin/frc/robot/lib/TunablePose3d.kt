@@ -2,7 +2,6 @@ package frc.robot.lib
 
 import frc.robot.lib.extensions.*
 import frc.robot.lib.extensions.get
-import org.littletonrobotics.junction.networktables.LoggedNetworkNumber
 import org.wpilib.math.geometry.Pose3d
 import org.wpilib.math.geometry.Rotation3d
 import org.wpilib.math.geometry.Translation3d
@@ -15,9 +14,9 @@ class TunableTranslation3d(
     y: Distance = 0.mm,
     z: Distance = 0.mm,
 ) {
-    private val tunableX = LoggedNetworkNumber("$key/x_mm", x[mm])
-    private val tunableY = LoggedNetworkNumber("$key/y_mm", y[mm])
-    private val tunableZ = LoggedNetworkNumber("$key/z_mm", z[mm])
+    private val tunableX = TunableNumber("$key/x_mm", x[mm])
+    private val tunableY = TunableNumber("$key/y_mm", y[mm])
+    private val tunableZ = TunableNumber("$key/z_mm", z[mm])
 
     fun get(): Translation3d =
         Translation3d(tunableX.get().mm, tunableY.get().mm, tunableZ.get().mm)
@@ -29,9 +28,9 @@ class TunableRotation3d(
     pitch: Angle = 0.deg,
     yaw: Angle = 0.deg,
 ) {
-    private val tunableRoll = LoggedNetworkNumber("$key/roll_deg", roll[deg])
-    private val tunablePitch = LoggedNetworkNumber("$key/pitch_deg", pitch[deg])
-    private val tunableYaw = LoggedNetworkNumber("$key/yaw_deg", yaw[deg])
+    private val tunableRoll = TunableNumber("$key/roll_deg", roll[deg])
+    private val tunablePitch = TunableNumber("$key/pitch_deg", pitch[deg])
+    private val tunableYaw = TunableNumber("$key/yaw_deg", yaw[deg])
 
     fun get(): Rotation3d =
         Rotation3d(
