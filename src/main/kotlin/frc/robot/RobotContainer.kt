@@ -15,12 +15,13 @@ import frc.robot.lib.sysid.sysId
 import frc.robot.subsystems.drive.DriveCommands
 import org.ironmaple.simulation.SimulatedArena
 import org.wpilib.command3.Command
+import org.wpilib.command3.button.CommandDualSenseController
 import org.wpilib.command3.button.CommandNiDsPS5Controller
 import org.wpilib.tunable.Tunables
 
 object RobotContainer {
 
-    private val driverController = CommandNiDsPS5Controller(0)
+    private val driverController = CommandDualSenseController(0)
     private val autoChooser: AutoChooser
 
     init {

@@ -90,7 +90,6 @@ public class DriveCommands {
                                     new Pose2d(
                                             drive.getPose().getTranslation(),
                                             new Rotation2d(resetHeading)));
-                            drive.resetGyro(resetHeading);
                         })
                 .named("DriveCommands#resetGyro"); // TODO: Might cause problems with disabled
     }
@@ -100,11 +99,6 @@ public class DriveCommands {
                         (_) -> {
                             drive.resetOdometry(
                                     BetterPoseEstimator.getInstance().getEstimatedPose());
-                            drive.resetGyro(
-                                    BetterPoseEstimator.getInstance()
-                                            .getEstimatedPose()
-                                            .getRotation()
-                                            .getMeasure());
                         })
                 .named("DriveCommands#resetByPoseEstimation");
     }

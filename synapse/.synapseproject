@@ -1,6 +1,6 @@
 deploy:
-  debian:
-    hostname: debian
-    ip: 192.168.5.42
+  ubuntu:
+    hostname: ubuntu
+    ip: 10.59.87.206
     password: galaxia5987
 name: color-vision
