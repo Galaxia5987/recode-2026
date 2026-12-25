@@ -183,6 +183,8 @@ public class DriveCommands {
      * Measures the velocity feedforward constants for the drive motors.
      *
      * <p>This command should only be used in voltage control mode.
+     *
+     * <p>Runs until canceled (e.g. by disabling the robot), then prints the results.
      */
     public static Command feedforwardCharacterization() {
         List<Double> velocitySamples = new LinkedList<>();
@@ -224,43 +226,38 @@ public class DriveCommands {
                                                 coroutine.yield();
                                             }
                                         })
+                                .whenCanceled(
+                                        () -> printFFResults(velocitySamples, voltageSamples))
                                 .named("CollectFFData"))
-                .andThen(
-                        Command.noRequirements(
-                                        (coroutine) -> {
-                                            int n = velocitySamples.size();
-                                            double sumX = 0.0;
-                                            double sumY = 0.0;
-                                            double sumXY = 0.0;
-                                            double sumX2 = 0.0;
-                                            for (int i = 0; i < n; i++) {
-                                                sumX += velocitySamples.get(i);
-                                                sumY += voltageSamples.get(i);
-                                                sumXY +=
-                                                        velocitySamples.get(i)
-                                                                * voltageSamples.get(i);
-                                                sumX2 +=
-                                                        velocitySamples.get(i)
-                                                                * velocitySamples.get(i);
-                                            }
-                                            double kS =
-                                                    (sumY * sumX2 - sumX * sumXY)
-                                                            / (n * sumX2 - sumX * sumX);
-                                            double kV =
-                                                    (n * sumXY - sumX * sumY)
-                                                            / (n * sumX2 - sumX * sumX);
-
-                                            NumberFormat formatter = new DecimalFormat("#0.00000");
-                                            System.out.println(
-                                                    "********** Drive FF Characterization Results **********");
-                                            System.out.println("\tkS: " + formatter.format(kS));
-                                            System.out.println("\tkV: " + formatter.format(kV));
-                                        })
-                                .named("FFCharacterization"))
                 .withAutomaticName();
     }
 
-    /** Measures the robot's wheel radius by spinning in a circle. */
+    private static void printFFResults(List<Double> velocitySamples, List<Double> voltageSamples) {
+        int n = velocitySamples.size();
+        double sumX = 0.0;
+        double sumY = 0.0;
+        double sumXY = 0.0;
+        double sumX2 = 0.0;
+        for (int i = 0; i < n; i++) {
+            sumX += velocitySamples.get(i);
+            sumY += voltageSamples.get(i);
+            sumXY += velocitySamples.get(i) * voltageSamples.get(i);
+            sumX2 += velocitySamples.get(i) * velocitySamples.get(i);
+        }
+        double kS = (sumY * sumX2 - sumX * sumXY) / (n * sumX2 - sumX * sumX);
+        double kV = (n * sumXY - sumX * sumY) / (n * sumX2 - sumX * sumX);
+
+        NumberFormat formatter = new DecimalFormat("#0.00000");
+        System.out.println("********** Drive FF Characterization Results **********");
+        System.out.println("\tkS: " + formatter.format(kS));
+        System.out.println("\tkV: " + formatter.format(kV));
+    }
+
+    /**
+     * Measures the robot's wheel radius by spinning in a circle.
+     *
+     * <p>Runs until canceled (e.g. by disabling the robot), then prints the results.
+     */
     public static Command wheelRadiusCharacterization() {
         SlewRateLimiter limiter = new SlewRateLimiter(WHEEL_RADIUS_RAMP_RATE);
         WheelRadiusCharacterizationState state = new WheelRadiusCharacterizationState();
@@ -308,56 +305,30 @@ public class DriveCommands {
                                                                 coroutine.yield();
                                                             }
                                                         })
-                                                .named("RecordGyro"),
-                                        Command.noRequirements(
-                                                        (_) -> {
-                                                            // When cancelled, calculate and print
-                                                            // results
-                                                            double[] positions =
-                                                                    drive
-                                                                            .getWheelRadiusCharacterizationPositions();
-                                                            double wheelDelta = 0.0;
-                                                            for (int i = 0; i < 4; i++) {
-                                                                wheelDelta +=
-                                                                        Math.abs(
-                                                                                        positions[i]
-                                                                                                - state.positions[
-                                                                                                        i])
-                                                                                / 4.0;
-                                                            }
-                                                            double wheelRadius =
-                                                                    (state.gyroDelta
-                                                                                    * DRIVE_BASE_RADIUS)
-                                                                            / wheelDelta;
-
-                                                            NumberFormat formatter =
-                                                                    new DecimalFormat("#0.000");
-                                                            System.out.println(
-                                                                    "********** Wheel Radius Characterization Results **********");
-                                                            System.out.println(
-                                                                    "\tWheel Delta: "
-                                                                            + formatter.format(
-                                                                                    wheelDelta)
-                                                                            + " radians");
-                                                            System.out.println(
-                                                                    "\tGyro Delta: "
-                                                                            + formatter.format(
-                                                                                    state.gyroDelta)
-                                                                            + " radians");
-                                                            System.out.println(
-                                                                    "\tWheel Radius: "
-                                                                            + formatter.format(
-                                                                                    wheelRadius)
-                                                                            + " meters, "
-                                                                            + formatter.format(
-                                                                                    Units
-                                                                                            .metersToInches(
-                                                                                                    wheelRadius))
-                                                                            + " inches");
-                                                        })
-                                                .named("Characterize"))
+                                                .whenCanceled(() -> printWheelRadiusResults(state))
+                                                .named("RecordGyro"))
                                 .withAutomaticName())
                 .withAutomaticName();
+    }
+
+    private static void printWheelRadiusResults(WheelRadiusCharacterizationState state) {
+        double[] positions = drive.getWheelRadiusCharacterizationPositions();
+        double wheelDelta = 0.0;
+        for (int i = 0; i < 4; i++) {
+            wheelDelta += Math.abs(positions[i] - state.positions[i]) / 4.0;
+        }
+        double wheelRadius = (state.gyroDelta * DRIVE_BASE_RADIUS) / wheelDelta;
+
+        NumberFormat formatter = new DecimalFormat("#0.000");
+        System.out.println("********** Wheel Radius Characterization Results **********");
+        System.out.println("\tWheel Delta: " + formatter.format(wheelDelta) + " radians");
+        System.out.println("\tGyro Delta: " + formatter.format(state.gyroDelta) + " radians");
+        System.out.println(
+                "\tWheel Radius: "
+                        + formatter.format(wheelRadius)
+                        + " meters, "
+                        + formatter.format(Units.metersToInches(wheelRadius))
+                        + " inches");
     }
 
     public static Command stop() {
