@@ -13,13 +13,12 @@ import frc.robot.lib.logged_output.LoggedMechanism
 
 object Gripper : LoggedMechanism() {
 
-    const val PORT =3
-    val SIM_GAINS= Gains(kP = 2.3 , kD=4.56)
-    val REAL_GAINS= Gains(kP = 2.3 , kD = 4.56)
-    const val GEAR_RATIO= 0.62
+    const val PORT = 3
+    val SIM_GAINS = Gains(kP = 2.3, kD = 4.56)
+    val REAL_GAINS = Gains(kP = 2.3, kD = 4.56)
+    const val GEAR_RATIO = 0.62
     val DIAMETER = 35.mm
     val TOLERANCE = 2.cm
-
 
     val CONFIG =
         TalonFXConfiguration().apply {
@@ -29,8 +28,6 @@ object Gripper : LoggedMechanism() {
                     Inverted = InvertedValue.CounterClockwise_Positive
                 }
             Slot0 = REAL_GAINS.toSlotConfig()
-            CurrentLimits= createCurrentLimits(25.amps , 5.amps)
+            CurrentLimits = createCurrentLimits(25.amps, 5.amps)
         }
-
-
 }
