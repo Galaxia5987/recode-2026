@@ -15,6 +15,7 @@ import org.littletonrobotics.junction.wpilog.WPILOGReader
 import org.littletonrobotics.junction.wpilog.WPILOGWriter
 import org.wpilib.command3.Command
 import org.wpilib.command3.Scheduler
+import org.wpilib.hardware.bus.CANPort
 import org.wpilib.hardware.power.PowerDistribution
 import org.wpilib.math.linalg.VecBuilder
 import org.wpilib.system.Timer
@@ -57,10 +58,12 @@ class Robot : LoggedRobot() {
 
         when (CURRENT_MODE) {
             frc.robot.lib.Mode.REAL -> {
-                LoggedPowerDistribution.getInstance(
-                    0,
-                    1,
-                    PowerDistribution.ModuleType.REV,
+                Logger.enablePowerDistributionLogging(
+                    PowerDistribution(
+                        CANPort.CAN_S0,
+                        1,
+                        PowerDistribution.ModuleType.REV,
+                    )
                 )
                 Logger.addDataReceiver(WPILOGWriter())
                 Logger.addDataReceiver(NT4Publisher())
@@ -108,7 +111,7 @@ class Robot : LoggedRobot() {
      * switch structure below with additional strings. If using the
      * SendableChooser make sure to add them to the chooser code above as well.
      */
-    override fun autonomousInit() {
+    override fun autonomousStart() {
         // Make sure command is compiled beforehand, otherwise there will be a
         // delay.
         autonomousCommand = RobotContainer.getAutonomousCommand()
@@ -121,13 +124,13 @@ class Robot : LoggedRobot() {
     override fun autonomousPeriodic() {}
 
     /** This function is called once when teleop is enabled. */
-    override fun teleopInit() {
+    override fun teleopStart() {
         if (::autonomousCommand.isInitialized) {
             Scheduler.getDefault().cancel(autonomousCommand)
         }
     }
 
-    override fun simulationInit() {
+    override fun simulationStart() {
         resetSimulationField()
     }
 
@@ -154,7 +157,7 @@ class Robot : LoggedRobot() {
     override fun teleopPeriodic() {}
 
     /** This function is called once when the robot is disabled. */
-    override fun disabledInit() {}
+    override fun disabledStart() {}
 
     /** This function is called periodically when disabled. */
     override fun disabledPeriodic() {}

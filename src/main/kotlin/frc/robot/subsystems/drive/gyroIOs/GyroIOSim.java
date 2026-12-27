@@ -4,7 +4,7 @@ import static org.wpilib.units.Units.RadiansPerSecond;
 
 import frc.robot.lib.PhoenixUtil;
 import org.ironmaple.simulation.drivesims.GyroSimulation;
-import org.wpilib.math.util.Units;
+import org.wpilib.math.util.UnitConversions;
 
 public class GyroIOSim implements GyroIO {
     private final GyroSimulation gyroSimulation;
@@ -18,7 +18,7 @@ public class GyroIOSim implements GyroIO {
         inputs.connected = true;
         inputs.yawPosition = gyroSimulation.getGyroReading();
         inputs.yawVelocityRadPerSec =
-                Units.degreesToRadians(
+                UnitConversions.degreesToRadians(
                         gyroSimulation.getMeasuredAngularVelocity().in(RadiansPerSecond));
 
         inputs.odometryYawTimestamps = PhoenixUtil.getSimulationOdometryTimeStamps();

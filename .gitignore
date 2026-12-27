@@ -50,6 +50,7 @@
 
 # Package Files #
 *.jar
+!localMaven/**/*.jar
 !common.jar
 *.war
 *.nar

@@ -1,15 +1,17 @@
 package frc.robot.lib.unified_canrange
 
 import frc.robot.lib.extensions.m
-import org.littletonrobotics.junction.networktables.LoggedNetworkBoolean
-import org.littletonrobotics.junction.networktables.LoggedNetworkNumber
+import frc.robot.lib.tunableBoolean
+import frc.robot.lib.tunableDouble
+import org.wpilib.tunable.TunableBoolean
+import org.wpilib.tunable.TunableDouble
 
 /**
  * Simulation implementation of CANRangeIO for testing.
  *
  * Supports two modes:
- * - Number mode: Uses a LoggedNetworkNumber for distance in meters
- * - Boolean mode: Uses a LoggedNetworkBoolean for detection state
+ * - Number mode: Uses a TunableDouble for distance in meters
+ * - Boolean mode: Uses a TunableBoolean for detection state
  */
 class CANRangeIOSim(
     subsystemName: String,
@@ -20,20 +22,20 @@ class CANRangeIOSim(
 
     override val inputs = LoggedSensorInputs()
 
-    private val metersDetected: LoggedNetworkNumber?
-    private val isDetecting: LoggedNetworkBoolean?
+    private val metersDetected: TunableDouble?
+    private val isDetecting: TunableBoolean?
 
     init {
         if (usesNumber) {
             metersDetected =
-                LoggedNetworkNumber(
+                tunableDouble(
                     "/Tuning/$subsystemName/$sensorName/metersDetected",
                     1.0,
                 )
             isDetecting = null
         } else {
             isDetecting =
-                LoggedNetworkBoolean(
+                tunableBoolean(
                     "/Tuning/$subsystemName/$sensorName/IsDetecting",
                     false,
                 )

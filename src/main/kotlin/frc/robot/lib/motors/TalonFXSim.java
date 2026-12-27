@@ -198,7 +198,9 @@ public class TalonFXSim extends SimMotor {
     }
 
     public Current getAppliedCurrent() {
-        return Units.Amps.of(motorSim.getCurrentDraw());
+        // Positive when driving the motor in either direction, like Phoenix's stator current.
+        return Units.Amps.of(
+                motorSim.getMotorCurrent() * Math.signum(motorSim.getInputVoltage()));
     }
 
     public Voltage getAppliedVoltage() {

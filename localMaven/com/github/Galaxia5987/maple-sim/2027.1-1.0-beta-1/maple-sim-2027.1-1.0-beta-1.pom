@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project xmlns="http://maven.apache.org/POM/4.0.0">
+  <modelVersion>4.0.0</modelVersion>
+  <groupId>com.github.Galaxia5987</groupId>
+  <artifactId>maple-sim</artifactId>
+  <version>2027.1-1.0-beta-1</version>
+  <description>Galaxia5987/maple-sim 9ef881b17 with RoboRioSim and math.util.Units renamed for WPILib 2027.1-1.0-beta</description>
+  <dependencies>
+    <dependency>
+      <groupId>org.dyn4j</groupId>
+      <artifactId>dyn4j</artifactId>
+      <version>5.0.2</version>
+    </dependency>
+  </dependencies>
+</project>

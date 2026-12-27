@@ -4,24 +4,28 @@ pluginManagement {
     repositories {
         mavenLocal()
         gradlePluginPortal()
-        String frcYear = '2026'
-        File frcHome
-        if (OperatingSystem.current().isWindows()) {
+        String wpilibYear = '2027'
+        File wpilibHome
+        def os = OperatingSystem.current()
+        if (os.isWindows()) {
             String publicFolder = System.getenv('PUBLIC')
             if (publicFolder == null) {
                 publicFolder = "C:\\Users\\Public"
             }
-            def homeRoot = new File(publicFolder, "wpilib")
-            frcHome = new File(homeRoot, frcYear)
+            wpilibHome = new File(new File(publicFolder, "wpilib"), wpilibYear)
+        } else if (os.isLinux()) {
+            String xdgDataHome = System.getenv('XDG_DATA_HOME')
+            if (xdgDataHome == null || xdgDataHome.trim().isEmpty() || !new File(xdgDataHome).isAbsolute()) {
+                xdgDataHome = new File(System.getProperty("user.home"), ".local/share").getPath()
+            }
+            wpilibHome = new File(new File(xdgDataHome, "wpilib"), wpilibYear)
         } else {
             def userFolder = System.getProperty("user.home")
-            def homeRoot = new File(userFolder, "wpilib")
-            frcHome = new File(homeRoot, frcYear)
+            wpilibHome = new File(new File(userFolder, "wpilib"), wpilibYear)
         }
-        def frcHomeMaven = new File(frcHome, 'maven')
         maven {
-            name = 'frcHome'
-            url = frcHomeMaven
+            name = 'wpilibHome'
+            url = new File(wpilibHome, 'maven')
         }
     }
 }

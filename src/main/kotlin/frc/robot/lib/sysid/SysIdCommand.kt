@@ -7,8 +7,8 @@ import frc.robot.lib.extensions.div
 import frc.robot.lib.extensions.get
 import frc.robot.lib.extensions.sec
 import frc.robot.lib.extensions.volts
+import frc.robot.lib.tunableDouble
 import org.littletonrobotics.junction.Logger
-import org.littletonrobotics.junction.networktables.LoggedNetworkNumber
 import org.wpilib.command3.Command
 import org.wpilib.command3.Mechanism
 import org.wpilib.sysid.SysIdRoutineLog
@@ -138,20 +138,20 @@ class SysIdCommand<T>(
 
         /** Logged ramp rate value in volts/sec, tunable via NetworkTables. */
         val loggedRampRate =
-            LoggedNetworkNumber(
+            tunableDouble(
                 "$loggingPath/rampRate",
                 config.rampRate.`in`(volts.per(sec)),
             )
 
         /** Logged step voltage in volts, tunable via NetworkTables. */
         val loggedStepVoltage =
-            LoggedNetworkNumber(
+            tunableDouble(
                 "$loggingPath/stepVoltage",
                 config.stepVoltage[volts],
             )
 
         /** Logged timeout duration in seconds, tunable via NetworkTables. */
         val loggedTimeout =
-            LoggedNetworkNumber("$loggingPath/timeout", config.timeout[sec])
+            tunableDouble("$loggingPath/timeout", config.timeout[sec])
     }
 }
