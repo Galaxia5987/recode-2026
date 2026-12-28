@@ -85,7 +85,7 @@ public class DriveCommands {
         return drive.run(
                         (_) -> {
                             Angle resetHeading =
-                                    AllianceHelperKt.getIS_RED() ? Degrees.of(180) : Degrees.zero();
+                                    AllianceHelperKt.getIS_RED() ? Degrees.zero() : Degrees.of(180);
                             drive.resetOdometry(
                                     new Pose2d(
                                             drive.getPose().getTranslation(),
@@ -106,7 +106,7 @@ public class DriveCommands {
     /**
      * Field relative drive command.
      *
-     * @param velocities Field relative (blue origin) velocities, m/s and rad/s, e.g. {@code
+     * @param velocities Field relative velocities, m/s and rad/s, e.g. {@code
      *     DriverInput::fieldVelocities}.
      */
     public static Command joystickDrive(Supplier<ChassisVelocities> velocities) {
@@ -166,7 +166,8 @@ public class DriveCommands {
                                                 linearVelocity.getX() * maxSpeed,
                                                 linearVelocity.getY() * maxSpeed,
                                                 omega);
-                                boolean isFlipped = AllianceHelperKt.getIS_RED();
+                                // A blue driver faces away from +X
+                                boolean isFlipped = !AllianceHelperKt.getIS_RED();
                                 drive.runVelocity(
                                         speeds.toRobotRelative(
                                                 isFlipped

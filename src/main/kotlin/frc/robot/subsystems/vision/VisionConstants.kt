@@ -24,16 +24,8 @@ import org.wpilib.math.geometry.Transform3d
 
 const val LOG_PREFIX = "Subsystems/Vision/"
 
-// AprilTag layout
-//
-// Since 2027.1 WPILib puts the field origin at the field center, with +X toward
-// the blue alliance. All field positions in this project (field constants,
-// flipping, driver perspective, Choreo paths) use the blue alliance corner as
-// the origin with +X toward red, so tag poses are read in that frame as well.
-val APRILTAG_LAYOUT: Field =
-    Fields.FRC_2026_REBUILT_ANDY_MARK.loadField().apply {
-        setOrigin(Field.OriginPosition.BLUE_ALLIANCE_WALL_RIGHT_SIDE)
-    }
+// AprilTag layout, in WPILib's field center frame (see FieldFrame.kt).
+val APRILTAG_LAYOUT: Field = Fields.FRC_2026_REBUILT_ANDY_MARK.loadField()
 
 // stddevFactor - Standard deviation multipliers for each camera
 // (Adjust to trust some cameras more than others)

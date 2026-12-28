@@ -5,12 +5,44 @@ import choreo.trajectory.EventMarker
 import choreo.trajectory.SwerveSample
 import choreo.trajectory.Trajectory
 import frc.robot.drive
+import frc.robot.field.swapBlueCornerAndCenter
 import frc.robot.lib.IS_RED
 import frc.robot.lib.commands.invoke
+import kotlin.math.PI
 import org.littletonrobotics.junction.Logger
 import org.wpilib.command3.Command
 import org.wpilib.command3.Coroutine
+import org.wpilib.math.geometry.Translation2d
 import org.wpilib.system.Timer
+
+/**
+ * Converts from Choreo's blue corner origin to the field center. Choreo's axes
+ * point the opposite way, so everything but the origin is a half turn.
+ */
+internal fun Trajectory<SwerveSample>.toFieldCenter():
+    Trajectory<SwerveSample> {
+    val samples =
+        samples().map {
+            val position = Translation2d(it.x, it.y).swapBlueCornerAndCenter()
+            SwerveSample(
+                it.t,
+                position.x,
+                position.y,
+                it.heading + PI,
+                -it.vx,
+                -it.vy,
+                it.omega,
+                -it.ax,
+                -it.ay,
+                it.alpha,
+                it.moduleForcesX().negated(),
+                it.moduleForcesY().negated(),
+            )
+        }
+    return Trajectory(name(), samples, splits(), events())
+}
+
+private fun DoubleArray.negated() = DoubleArray(size) { -this[it] }
 
 /**
  * A Choreo trajectory from `deploy/choreo`, whose event markers run their
@@ -100,6 +132,7 @@ abstract class ChoreoPath(
         trajectory
             .let { if (mirrored) it.mirrorY() else it }
             .let { if (IS_RED) it.flipped() else it }
+            .toFieldCenter()
 
     private fun ArrayDeque<EventMarker>.popReached(
         time: Double

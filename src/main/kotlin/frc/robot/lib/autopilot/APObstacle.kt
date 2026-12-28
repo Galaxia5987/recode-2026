@@ -1,15 +1,17 @@
 package frc.robot.lib.autopilot
 
-import frc.robot.lib.FlippingUtil
+import frc.robot.field.FIELD_LENGTH
+import frc.robot.field.FIELD_WIDTH
 import frc.robot.lib.extensions.Vector2d
 import frc.robot.lib.extensions.closestPointOnSegment
 import frc.robot.lib.extensions.corners
 import frc.robot.lib.extensions.cyclicPairs
 import frc.robot.lib.extensions.flip
+import frc.robot.lib.extensions.get
 import frc.robot.lib.extensions.isInsidePolygon
+import frc.robot.lib.extensions.m
 import frc.robot.lib.extensions.unit
 import org.wpilib.math.geometry.Pose2d
-import org.wpilib.math.geometry.Rotation2d
 import org.wpilib.math.geometry.Translation2d
 import org.wpilib.math.shape.Rectangle2d
 
@@ -59,13 +61,9 @@ fun List<APObstacle>.withFlipped(): List<APObstacle> = flatMap {
 /** The field perimeter as four wall segments. */
 val FIELD_WALLS: List<APObstacle> =
     Rectangle2d(
-            Pose2d(
-                FlippingUtil.fieldSizeX / 2,
-                FlippingUtil.fieldSizeY / 2,
-                Rotation2d.ZERO,
-            ),
-            FlippingUtil.fieldSizeX,
-            FlippingUtil.fieldSizeY,
+            Pose2d.ZERO,
+            FIELD_LENGTH[m],
+            FIELD_WIDTH[m],
         )
         .corners()
         .cyclicPairs()

@@ -160,7 +160,11 @@ test {
     systemProperty 'junit.jupiter.extensions.autodetection.enabled', 'true'
 }
 
-wpi.sim.addGui().defaultEnabled = true
+// The simulation runs headless by default. To open the sim GUI: ./gradlew run -Pgui
+def simGuiEnabled = providers.gradleProperty('gui').map { it != 'false' }.getOrElse(false)
+
+wpi.sim.addWebsocketsServer().defaultEnabled = true
+wpi.sim.addGui().defaultEnabled = simGuiEnabled
 wpi.sim.addDriverstation()
 
 shadowJar {

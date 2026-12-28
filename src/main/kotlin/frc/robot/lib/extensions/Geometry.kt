@@ -97,8 +97,7 @@ fun Transform2d.toPose(): Pose2d = Pose2d(this.translation, this.rotation)
 
 fun Transform3d.toPose(): Pose3d = Pose3d(this.translation, this.rotation)
 
-fun Translation2d.mirror(): Translation2d =
-    Translation2d(this.x, FlippingUtil.fieldSizeY - this.y)
+fun Translation2d.mirror(): Translation2d = Translation2d(this.x, -this.y)
 
 fun Pose2d.mirror(): Pose2d =
     Pose2d(this.translation.mirror(), this.rotation + Rotation2d.k180deg)

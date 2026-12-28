@@ -78,3 +78,8 @@ object Autos {
 
 Start a routine by awaiting `resetOdometry` on its first path, with the same `mirrored`
 value it is followed with.
+
+## Coordinates
+
+Choreo draws paths from the blue alliance corner, while the robot code uses the field center
+(see `field/FieldFrame.kt`). `ChoreoPath` converts them, so draw paths in Choreo as usual.

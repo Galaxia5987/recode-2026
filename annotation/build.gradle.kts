@@ -4,6 +4,10 @@ plugins {
 
 group = "org.team5987"
 
+kotlin {
+    jvmToolchain(25)
+}
+
 dependencies {
     implementation("com.squareup:kotlinpoet:1.14.2")
     implementation("com.squareup:kotlinpoet-ksp:1.14.2")

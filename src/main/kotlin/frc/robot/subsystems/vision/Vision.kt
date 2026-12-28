@@ -59,8 +59,9 @@ open class Vision(
             pose.z.absoluteValue >
                 MAX_Z_ERROR || // Must have realistic Z coordinate
             // Must be within the field boundaries
-            !(pose.x in 0.0..APRILTAG_LAYOUT.fieldLength &&
-                pose.y in 0.0..APRILTAG_LAYOUT.fieldWidth) ||
+            // (negated so that NaN is rejected too)
+            !(pose.x.absoluteValue <= APRILTAG_LAYOUT.fieldLength / 2 &&
+                pose.y.absoluteValue <= APRILTAG_LAYOUT.fieldWidth / 2) ||
             averageTagDistance > MAX_DISTANCE_METERS
 
     fun periodic() {

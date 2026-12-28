@@ -5,14 +5,13 @@ import org.wpilib.math.geometry.Rotation2d;
 import org.wpilib.math.geometry.Translation2d;
 import org.wpilib.math.kinematics.ChassisVelocities;
 
-/** Utility class for flipping positions/rotations to the other side of the field */
+/**
+ * Utility class for flipping positions/rotations to the other side of the field. The origin is the
+ * center of the field.
+ */
 public class FlippingUtil {
     /** The type of symmetry for the current field */
     public static FieldSymmetry symmetryType = FieldSymmetry.kRotational;
-    /** The X size or length of the current field in meters */
-    public static double fieldSizeX = 16.54;
-    /** The Y size or width of the current field in meters */
-    public static double fieldSizeY = 8.07;
 
     /** Enum representing the different types of field symmetry */
     public enum FieldSymmetry {
@@ -26,20 +25,20 @@ public class FlippingUtil {
     }
 
     /**
-     * Flip a field position to the other side of the field, maintaining a blue alliance origin
+     * Flip a field position to the other side of the field
      *
      * @param pos The position to flip
      * @return The flipped position
      */
     public static Translation2d flipFieldPosition(Translation2d pos) {
         return switch (symmetryType) {
-            case kMirrored -> new Translation2d(fieldSizeX - pos.getX(), pos.getY());
-            case kRotational -> new Translation2d(fieldSizeX - pos.getX(), fieldSizeY - pos.getY());
+            case kMirrored -> new Translation2d(-pos.getX(), pos.getY());
+            case kRotational -> pos.unaryMinus();
         };
     }
 
     /**
-     * Flip a field rotation to the other side of the field, maintaining a blue alliance origin
+     * Flip a field rotation to the other side of the field
      *
      * @param rotation The rotation to flip
      * @return The flipped rotation
@@ -52,7 +51,7 @@ public class FlippingUtil {
     }
 
     /**
-     * Flip a field pose to the other side of the field, maintaining a blue alliance origin
+     * Flip a field pose to the other side of the field
      *
      * @param pose The pose to flip
      * @return The flipped pose
@@ -63,8 +62,7 @@ public class FlippingUtil {
     }
 
     /**
-     * Flip field relative chassis speeds for the other side of the field, maintaining a blue alliance
-     * origin
+     * Flip field relative chassis speeds for the other side of the field
      *
      * @param fieldSpeeds Field relative chassis speeds
      * @return Flipped speeds

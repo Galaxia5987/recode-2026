@@ -1,0 +1,9 @@
+{
+	"$schema": "https://doglog.studio/doglog.schema.json",
+	"robots": [
+		{
+			// Add a model, parts, and devices as the robot takes shape
+			"name": "recode-2026"
+		}
+	]
+}

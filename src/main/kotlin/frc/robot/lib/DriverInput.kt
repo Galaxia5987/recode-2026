@@ -35,7 +35,7 @@ object DriverInput {
     }
 
     /**
-     * Field relative (blue origin), m/s and rad/s. Zero outside teleop, so
+     * Field relative (+x toward blue), m/s and rad/s. Zero outside teleop, so
      * commands that read it by default behave the same in auto.
      */
     fun fieldVelocities(): ChassisVelocities {
@@ -50,8 +50,9 @@ object DriverInput {
         val rotation =
             MathUtil.applyDeadband(omega(), DEADBAND).let { it * abs(it) }
 
-        // The driver's perspective is the blue origin rotated 180° on red.
-        val flip = if (IS_RED) -1.0 else 1.0
+        // +X points at the blue wall: away from a red driver, towards a blue
+        // one.
+        val flip = if (IS_RED) 1.0 else -1.0
         val maxSpeed = drive.maxLinearSpeedMetersPerSec
         return ChassisVelocities(
             flip * magnitude * cos(direction) * maxSpeed,

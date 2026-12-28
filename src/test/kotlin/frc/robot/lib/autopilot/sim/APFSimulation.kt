@@ -1,8 +1,9 @@
 package frc.robot.lib.autopilot.sim
 
 import frc.robot.LOOP_TIME as DT
+import frc.robot.field.FIELD_LENGTH
 import frc.robot.field.FIELD_OBSTACLES
-import frc.robot.lib.FlippingUtil
+import frc.robot.field.FIELD_WIDTH
 import frc.robot.lib.autopilot.APConstraints
 import frc.robot.lib.autopilot.APPotentialField
 import frc.robot.lib.autopilot.APProfile
@@ -23,7 +24,8 @@ import org.wpilib.math.kinematics.ChassisVelocities
 
 // Offline Autopilot + potential field simulation on a kinematic swerve model.
 // ./gradlew apfSim [--args="startX startY targetX targetY [entryDeg]"]
-// Writes build/apf-sim/report.html.
+// Positions are in the field center frame, +x toward blue (see FieldFrame.kt).
+// Writes build/apf-sim/report.html, drawn with the blue alliance on the left.
 
 private const val MAX_SPEED = 4.0
 private const val MAX_ACCEL = 7.0
@@ -107,36 +109,54 @@ private fun target(
 
 fun scenarios(): List<Scenario> =
     listOf(
-        Scenario("Open field", pose(1.8, 6.6), target(7.0, 5.8, 90.0)),
-        Scenario("Hub dead ahead", pose(2.2, 4.03), target(7.2, 4.03)),
+        Scenario(
+            "Open field",
+            pose(6.47, -2.57, 180.0),
+            target(1.27, -1.77, -90.0),
+        ),
+        Scenario(
+            "Hub dead ahead",
+            pose(6.07, 0.01, 180.0),
+            target(1.07, 0.01, 180.0),
+        ),
         Scenario(
             "Hub dead ahead, no field",
-            pose(2.2, 4.03),
-            target(7.2, 4.03),
+            pose(6.07, 0.01, 180.0),
+            target(1.07, 0.01, 180.0),
             useField = false,
         ),
         Scenario(
             "Diagonal past hub",
-            pose(2.0, 6.0, -45.0),
-            target(7.0, 2.5, 180.0),
+            pose(6.27, -1.97, 135.0),
+            target(1.27, 1.53, 0.0),
         ),
         Scenario(
             "Entry angle",
-            pose(6.5, 6.6),
-            target(6.4, 2.4, entryDeg = 0.0),
+            pose(1.77, -2.57, 180.0),
+            target(1.87, 1.63, 180.0, entryDeg = 180.0),
         ),
-        Scenario("Dock against wall", pose(3.2, 2.2), target(1.6, 0.48)),
-        Scenario("Driver nudge", pose(2.2, 4.03), target(7.2, 4.03)) {
-            if (it in 0.3..1.3) Vector2d(0.0, 2.0) else Vector2d.ZERO
+        Scenario(
+            "Dock against wall",
+            pose(5.07, 1.83, 180.0),
+            target(6.67, 3.55, 180.0),
+        ),
+        Scenario(
+            "Driver nudge",
+            pose(6.07, 0.01, 180.0),
+            target(1.07, 0.01, 180.0),
+        ) {
+            if (it in 0.3..1.3) Vector2d(0.0, -2.0) else Vector2d.ZERO
         },
-        Scenario("Red side", pose(14.4, 4.0, 180.0), target(9.4, 4.1, 180.0)),
+        Scenario("Red side", pose(-6.13, 0.03, 0.0), target(-1.13, -0.07, 0.0)),
     )
 
 private const val PX = 60.0
 
-private fun x(v: Double) = "%.1f".format(v * PX)
+private fun px(v: Double) = "%.1f".format(v * PX)
 
-private fun y(v: Double) = "%.1f".format((FlippingUtil.fieldSizeY - v) * PX)
+private fun x(v: Double) = px(FIELD_LENGTH[m] / 2 - v)
+
+private fun y(v: Double) = px(FIELD_WIDTH[m] / 2 + v)
 
 private fun points(list: List<Translation2d>) =
     list.joinToString(" ") { "${x(it.x)},${y(it.y)}" }
@@ -148,14 +168,14 @@ private fun line(from: Translation2d, vector: Translation2d, color: String) =
 
 fun renderSvg(result: SimResult): String = buildString {
     append(
-        """<svg viewBox="0 0 ${x(FlippingUtil.fieldSizeX)} ${y(0.0)}" width="100%" style="background:#eceee9">"""
+        """<svg viewBox="0 0 ${px(FIELD_LENGTH[m])} ${px(FIELD_WIDTH[m])}" width="100%" style="background:#eceee9">"""
     )
     // The obstacle stroked at twice the robot radius is where the robot center
     // can't go.
     for (o in FIELD.obstacles) {
         val tag = if (o.vertices.size >= 3) "polygon" else "polyline"
         append(
-            """<$tag points="${points(o.vertices)}" fill="#777" stroke="#d9a59c" stroke-width="${x(2 * ROBOT_RADIUS)}" stroke-linejoin="round" stroke-linecap="round" stroke-opacity=".6"/>"""
+            """<$tag points="${points(o.vertices)}" fill="#777" stroke="#d9a59c" stroke-width="${px(2 * ROBOT_RADIUS)}" stroke-linejoin="round" stroke-linecap="round" stroke-opacity=".6"/>"""
         )
         append("""<$tag points="${points(o.vertices)}" fill="#777"/>""")
     }
