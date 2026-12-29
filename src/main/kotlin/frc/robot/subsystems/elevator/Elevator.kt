@@ -1,5 +1,7 @@
 package frc.robot.subsystems.elevator
 
+import com.ctre.phoenix6.controls.DynamicMotionMagicTorqueCurrentFOC
+import com.ctre.phoenix6.controls.MotionMagicTorqueCurrentFOC
 import com.ctre.phoenix6.controls.PositionVoltage
 import frc.robot.lib.commands.UnnamedCommand
 import frc.robot.lib.commands.invoke
@@ -34,7 +36,7 @@ object Elevator : LoggedMechanism(), LevelCommandFactory {
         createDisableTriggerForCoast(motor)
     }
 
-    private var position: Angle by motor.control(PositionVoltage(0.0))
+    private var position: Angle by motor.control(MotionMagicTorqueCurrentFOC(0.0))
 
     var setpoint: Distance by output(0.meters)
         private set

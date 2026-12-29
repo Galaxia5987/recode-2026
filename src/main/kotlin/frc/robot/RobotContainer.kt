@@ -59,6 +59,7 @@ object RobotContainer {
         driverController.cross().whileTrue(Elevator.close())
         driverController.circle().whileTrue(Elevator.mid())
         driverController.triangle().whileTrue(Elevator.high())
+        driverController.square().whileTrue(Elevator.top())
     }
 
     fun getAutonomousCommand(): Command = autoChooser.selectedCommand()
