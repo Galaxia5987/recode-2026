@@ -5,6 +5,7 @@ import frc.robot.lib.IS_RED
 import frc.robot.lib.extensions.deg
 import frc.robot.lib.extensions.logTrigger
 import org.wpilib.command3.Trigger
+import org.wpilib.math.geometry.Rotation2d
 import org.wpilib.units.measure.Angle
 
 const val FIELD_LOGGING_PATH = "Field"
@@ -26,15 +27,16 @@ val isInDoubleFeedingZone: Trigger =
         .logTrigger("$FIELD_LOGGING_PATH/isInDoubleFeedingZone")
 
 val rotationForDoubleFeeding: Angle
-    get() = if (IS_RED) 0.deg else 180.deg
+    get() = if (IS_RED) 180.deg else 0.deg
 
 val ROTATION_TOLERANCE = 30.deg
 
 val isInDoubleFeedingRotation: Trigger =
     Trigger {
-            drive.pose.rotation.measure.isNear(
-                rotationForDoubleFeeding,
-                ROTATION_TOLERANCE,
-            )
+            // Subtracting rotations wraps, so headings on both sides of ±180°
+            // count as near it.
+            (drive.pose.rotation - Rotation2d(rotationForDoubleFeeding))
+                .measure
+                .isNear(0.deg, ROTATION_TOLERANCE)
         }
         .logTrigger("$FIELD_LOGGING_PATH/isInDoubleFeedingRotation")

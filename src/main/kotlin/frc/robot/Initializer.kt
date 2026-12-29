@@ -1,5 +1,6 @@
 package frc.robot
 
+import frc.robot.field.swapBlueCornerAndCenter
 import frc.robot.lib.BetterPoseEstimator
 import frc.robot.lib.Mode
 import frc.robot.subsystems.drive.Drive
@@ -16,7 +17,8 @@ import org.ironmaple.simulation.drivesims.SwerveDriveSimulation
 import org.wpilib.math.geometry.Pose2d
 import org.wpilib.math.geometry.Rotation2d
 
-val MAPLE_SIM_STARTING_POSE = Pose2d(3.0, 3.0, Rotation2d())
+// On the blue side, facing the red alliance.
+val MAPLE_SIM_STARTING_POSE = Pose2d(5.27, 1.03, Rotation2d.PI)
 
 fun resetSimulationField() {
     if (CURRENT_MODE != Mode.SIM) return
@@ -24,11 +26,16 @@ fun resetSimulationField() {
     SimulatedArena.getInstance().resetFieldForAuto()
 }
 
-fun getMapleSimPose(): Pose2d? = driveSimulation?.simulatedDriveTrainPose
+// maple-sim places the arena in the blue corner frame.
+fun getMapleSimPose(): Pose2d? =
+    driveSimulation?.simulatedDriveTrainPose?.swapBlueCornerAndCenter()
 
 val driveSimulation: SwerveDriveSimulation? =
     if (CURRENT_MODE == Mode.SIM)
-        SwerveDriveSimulation(Drive.mapleSimConfig, MAPLE_SIM_STARTING_POSE)
+        SwerveDriveSimulation(
+            Drive.mapleSimConfig,
+            MAPLE_SIM_STARTING_POSE.swapBlueCornerAndCenter(),
+        )
     else null
 
 private val driveModuleIOs =
@@ -62,7 +69,11 @@ val drive =
     Drive(
         gyroIO,
         driveModuleIOs,
-        driveSimulation?.let { it::setSimulationWorldPose } ?: { _: Pose2d -> },
+        { pose ->
+            driveSimulation?.setSimulationWorldPose(
+                pose.swapBlueCornerAndCenter()
+            )
+        },
     )
 
 private val visionIOs =

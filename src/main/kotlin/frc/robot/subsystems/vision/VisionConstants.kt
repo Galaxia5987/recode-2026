@@ -24,7 +24,7 @@ import org.wpilib.math.geometry.Transform3d
 
 const val LOG_PREFIX = "Subsystems/Vision/"
 
-// AprilTag layout
+// AprilTag layout, in WPILib's field center frame (see FieldFrame.kt).
 val APRILTAG_LAYOUT: Field = Fields.FRC_2026_REBUILT_ANDY_MARK.loadField()
 
 // stddevFactor - Standard deviation multipliers for each camera

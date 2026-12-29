@@ -20,6 +20,7 @@ import com.ctre.phoenix6.CANBus;
 import frc.robot.ConstantsKt;
 import frc.robot.lib.BetterPoseEstimator;
 import frc.robot.lib.Mode;
+import frc.robot.lib.CachedTunablesKt;
 import frc.robot.lib.TuneablePIDController;
 import frc.robot.lib.commands.MechanismExtensionsKt;
 import frc.robot.lib.extensions.GeometryKt;
@@ -38,7 +39,6 @@ import org.ironmaple.simulation.drivesims.configs.SwerveModuleSimulationConfig;
 import org.jetbrains.annotations.NotNull;
 import org.littletonrobotics.junction.AutoLogOutput;
 import org.littletonrobotics.junction.Logger;
-import org.littletonrobotics.junction.networktables.LoggedNetworkBoolean;
 import org.wpilib.command3.Command;
 import org.wpilib.command3.Mechanism;
 import org.wpilib.driverstation.*;
@@ -49,6 +49,7 @@ import org.wpilib.math.kinematics.SwerveModulePosition;
 import org.wpilib.math.kinematics.SwerveModuleVelocity;
 import org.wpilib.math.system.DCMotor;
 import org.wpilib.smartdashboard.Field2d;
+import org.wpilib.tunable.TunableBoolean;
 import org.wpilib.system.Timer;
 import org.wpilib.units.Units;
 import org.wpilib.units.measure.Angle;
@@ -129,8 +130,8 @@ public class Drive implements Mechanism {
 
     public ChassisVelocities chassisSpeeds = new ChassisVelocities();
 
-    private final LoggedNetworkBoolean isTuningMode =
-            new LoggedNetworkBoolean("/Tuning/Drive/tuningMode", false);
+    private final TunableBoolean isTuningMode =
+            CachedTunablesKt.tunableBoolean("/Tuning/Drive/tuningMode", false);
 
     private final Consumer<Pose2d> resetSimulationPoseCallBack;
     public ChassisVelocities chassisSpeedsSetpoint = new ChassisVelocities();

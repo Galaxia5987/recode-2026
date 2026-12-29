@@ -50,6 +50,7 @@
 
 # Package Files #
 *.jar
+!localMaven/**/*.jar
 !common.jar
 *.war
 *.nar
@@ -177,3 +178,4 @@ networktables.json
 /src/test/java/choreo/ChoreoCompatibilityTest.java
 /src/test/kotlin/frc/robot/lib/commands/ChoreoAutoFactoryTest.kt
 /src/test/kotlin/frc/robot/lib/commands/V2CommandLifecycleTest.kt
+logs

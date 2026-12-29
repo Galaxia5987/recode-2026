@@ -45,7 +45,7 @@ class Autopilot(
      * @param robotRelativeSpeeds The robot's current **robot relative**
      *   [ChassisVelocities].
      * @param target The target the robot should drive towards.
-     * @param driverVelocity Driver input, field relative (blue origin), m/s.
+     * @param driverVelocity Driver input, field relative, m/s.
      * @return an [APResult] containing the next velocity and target angle
      */
     fun calculate(

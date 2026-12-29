@@ -33,7 +33,7 @@ public class SimMotor {
     public SimMotor(
             DCMotor motor, double jKgMetersSquared, double gearing, double conversionFactor) {
         this(
-                Models.singleJointedArmFromPhysicalConstants(motor, jKgMetersSquared, gearing),
+                Models.angularPositionFromPhysicalConstants(motor, jKgMetersSquared, gearing),
                 motor,
                 gearing,
                 conversionFactor);

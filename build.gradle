@@ -4,7 +4,7 @@ import org.wpilib.gradlerio.simulation.JavaExternalSimulationTask
 plugins {
     id "java"
     id "application"
-    id("org.wpilib.GradleRIO") version "2027.0.0-alpha-8"
+    id("org.wpilib.GradleRIO") version "2027.1-1.0-beta"
     id "com.gradleup.shadow" version "9.6.1"
     id "org.jetbrains.kotlin.jvm" version "2.4.10"
     id "org.jetbrains.kotlin.kapt" version "2.4.10"
@@ -49,7 +49,7 @@ def ROBOT_MAIN_CLASS = "frc.robot.Main"
 
 deploy {
     targets {
-        systemcore(getTargetTypeClass('SystemCore')) {
+        systemcore(getTargetTypeClass('Systemcore')) {
             team = project.wpilib.getTeamNumber()
             useDefaultSystemcoreHostName()
             debug = project.wpilib.getDebugOrDefault(false)
@@ -117,12 +117,14 @@ dependencies {
     testRuntimeOnly "org.junit.platform:junit-platform-launcher"
     testImplementation "org.jetbrains.kotlin:kotlin-test:2.0.0"
 
-    implementation("org.wpilib:commandsv3-java:2027.0.0-alpha-8")
+    implementation("org.wpilib:commandsv3-java:2027.1-1.0-beta")
 
-    def akitJson = new groovy.json.JsonSlurper().parseText(new File(projectDir.getAbsolutePath() + "/vendordeps/AdvantageKit-27.0.0-alpha-4.json").text)
-    kapt "org.littletonrobotics.akit:akit-autolog:$akitJson.version"
+    def akitJson = new groovy.json.JsonSlurper().parseText(new File(projectDir.getAbsolutePath() + "/vendordeps/AdvantageKit.json").text)
+    kapt "org.littletonrobotics.akit:akit-processor:$akitJson.version"
     implementation 'org.dyn4j:dyn4j:5.0.2'
-    implementation 'com.github.Galaxia5987:maple-sim:main-SNAPSHOT'
+    // Built into localMaven from Galaxia5987/maple-sim 9ef881b17, patched for the WPILib beta.
+    // Go back to main-SNAPSHOT once the fork itself is updated.
+    implementation 'com.github.Galaxia5987:maple-sim:2027.1-1.0-beta-1'
     implementation 'com.google.code.gson:gson:2.10.1'
     // The ChoreoLib vendordep is rejected by GradleRIO for targeting an older 2027 alpha.
     implementation 'choreo:ChoreoLib-java:2027.0.0-alpha-3'
@@ -158,7 +160,11 @@ test {
     systemProperty 'junit.jupiter.extensions.autodetection.enabled', 'true'
 }
 
-wpi.sim.addGui().defaultEnabled = true
+// The simulation runs headless by default. To open the sim GUI: ./gradlew run -Pgui
+def simGuiEnabled = providers.gradleProperty('gui').map { it != 'false' }.getOrElse(false)
+
+wpi.sim.addWebsocketsServer().defaultEnabled = true
+wpi.sim.addGui().defaultEnabled = simGuiEnabled
 wpi.sim.addDriverstation()
 
 shadowJar {
@@ -176,6 +182,17 @@ wpi.java.configureTestTasks(test)
 
 tasks.withType(JavaCompile).configureEach {
     options.compilerArgs.add '-XDstringConcat=inline'
+}
+
+// GradleRIO moves WPILib from the compile classpath to --module-path, which IntelliJ doesn't read, so
+// every WPILib import shows as unresolved. Put it back during IDE sync only.
+// Remove once GradleRIO includes https://github.com/wpilibsuite/GradleRIO/pull/884
+if (Boolean.getBoolean('idea.sync.active')) {
+    sourceSets.configureEach { sourceSet ->
+        tasks.named(sourceSet.compileJavaTaskName, JavaCompile).configure {
+            classpath = sourceSet.compileClasspath
+        }
+    }
 }
 
 tasks.named("compileJava").configure {
