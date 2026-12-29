@@ -1,7 +1,6 @@
 package frc.robot.subsystems.objectDetection
 
 import frc.robot.lib.BetterPoseEstimator
-import frc.robot.lib.extensions.deg
 import frc.robot.lib.extensions.mm
 import frc.robot.lib.extensions.toPose3d
 import frc.robot.lib.extensions.toTransform
@@ -32,17 +31,32 @@ data class DetectedObject(
 ) {
     val distance: Double
         get() = robotRelative.norm
+
+    fun distanceTo(other: DetectedObject) =
+        fieldPosition.getDistance(other.fieldPosition)
+
+    /**
+     * Whether [other] is close enough to be another sighting of this object.
+     */
+    fun isSameObject(other: DetectedObject) =
+        distanceTo(other) < MATCH_RADIUS_METERS
 }
+
+private const val MATCH_RADIUS_METERS = 0.3
 
 object ObjectDetection : LoggedMechanism() {
     private const val MAX_RESULT_AGE_SECONDS = 0.25
-    private const val MATCH_RADIUS_METERS = 0.3
     private const val LOST_TIMEOUT_SECONDS = 0.5
 
-    // Placeholder: measure on the robot. Keep the coprocessor's
-    // `localization.extrinsics` at zero, or this is applied twice.
+    // Keep the coprocessor's `localization.extrinsics` at zero, or this is
+    // applied twice.
     private val ROBOT_TO_CAMERA =
-        Transform3d(300.mm, 0.mm, 500.mm, Rotation3d(0.deg, 20.deg, 0.deg))
+        Transform3d(
+            343.1.mm,
+            27.611.mm,
+            125.105.mm,
+            Rotation3d.ZERO,
+        )
 
     private val results =
         NetworkTableInstance.getDefault()
@@ -67,6 +81,7 @@ object ObjectDetection : LoggedMechanism() {
     var objects: List<DetectedObject> = emptyList()
         private set
 
+    /** The object being tracked. Never a robot, since commands drive to it. */
     var target: DetectedObject? = null
         private set
 
@@ -121,17 +136,15 @@ object ObjectDetection : LoggedMechanism() {
     }
 
     private fun nextTarget(current: DetectedObject?): DetectedObject? {
+        val candidates = objects.filter { it.objectClass != ObjectClass.ROBOT }
         if (current == null || isLost(current))
-            return objects.minByOrNull { it.distance }
+            return candidates.minByOrNull { it.distance }
 
-        return objects
-            .filter { it.distanceTo(current) < MATCH_RADIUS_METERS }
-            .minByOrNull { it.distanceTo(current) } ?: current
+        return candidates
+            .filter(current::isSameObject)
+            .minByOrNull(current::distanceTo) ?: current
     }
 
     private fun isLost(target: DetectedObject) =
         Timer.getTimestamp() - target.timestamp > LOST_TIMEOUT_SECONDS
-
-    private fun DetectedObject.distanceTo(other: DetectedObject) =
-        fieldPosition.getDistance(other.fieldPosition)
 }

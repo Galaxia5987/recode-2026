@@ -41,8 +41,7 @@ private val kConstraints =
     )
 
 // TODO: Measure robotRadius (center to bumper corner).
-private val kField = APPotentialField(FIELD_OBSTACLES, robotRadius = 45.cm)
-
+private val kField = null // APPotentialField(FIELD_OBSTACLES, robotRadius = 45.cm)
 private val setpointUnwrapper = AngleUnwrapper()
 
 private val kProfile =

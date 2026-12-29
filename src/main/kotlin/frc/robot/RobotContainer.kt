@@ -13,6 +13,7 @@ import frc.robot.lib.extensions.enableAutoLogOutputFor
 import frc.robot.lib.sysid.SysIdable
 import frc.robot.lib.sysid.sysId
 import frc.robot.subsystems.drive.DriveCommands
+import frc.robot.subsystems.objectDetection.driveToObject
 import org.ironmaple.simulation.SimulatedArena
 import org.wpilib.command3.Command
 import org.wpilib.command3.button.CommandDualSenseController
@@ -53,6 +54,7 @@ object RobotContainer {
 
     private fun configureButtonBindings() {
         driverController.create().onTrue(DriveCommands.resetGyro())
+        driverController.R1().whileTrue(driveToObject())
     }
 
     fun getAutonomousCommand(): Command = autoChooser.selectedCommand()
