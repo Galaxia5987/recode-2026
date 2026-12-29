@@ -1,11 +1,15 @@
 package frc.robot.lib.commands
 
+import frc.robot.lib.extensions.get
+import frc.robot.lib.extensions.sec
 import org.wpilib.command3.Command
 import org.wpilib.command3.Coroutine
 import org.wpilib.command3.Mechanism
 import org.wpilib.command3.NeedsNameBuilderStage
 import org.wpilib.command3.Scheduler
 import org.wpilib.command3.Trigger
+import org.wpilib.system.Timer
+import org.wpilib.units.measure.Time
 
 interface Cancellable {
     fun onCancel()
@@ -53,6 +57,18 @@ fun Trigger.waitUntil() {
     do {
         coroutine.yield()
     } while (!this.asBoolean)
+}
+
+/**
+ * A trigger that is active when this one is, or once [timeout] has passed, so
+ * waiting for it can't get stuck: `atSetpoint.withTimeout(2.sec).waitUntil()`.
+ *
+ * The time starts when this is called, so call it inside the command that waits
+ * for it instead of storing the result in a property.
+ */
+fun Trigger.withTimeout(timeout: Time): Trigger {
+    val endTime = Timer.getTimestamp() + timeout[sec]
+    return or { Timer.getTimestamp() >= endTime }
 }
 
 fun Trigger.onChange(command: Command): Trigger {

@@ -14,6 +14,7 @@ import frc.robot.lib.sysid.SysIdable
 import frc.robot.lib.sysid.sysId
 import frc.robot.subsystems.drive.DriveCommands
 import frc.robot.subsystems.elevator.Elevator
+import frc.robot.subsystems.gripper.Gripper
 import frc.robot.subsystems.objectDetection.driveToObject
 import org.ironmaple.simulation.SimulatedArena
 import org.wpilib.command3.Command
@@ -60,6 +61,8 @@ object RobotContainer {
         driverController.circle().whileTrue(Elevator.mid())
         driverController.triangle().whileTrue(Elevator.high())
         driverController.square().whileTrue(Elevator.top())
+        driverController.dpadUp().whileTrue(Gripper.intake())
+        driverController.dpadDown().whileTrue(Gripper.outtake())
     }
 
     fun getAutonomousCommand(): Command = autoChooser.selectedCommand()

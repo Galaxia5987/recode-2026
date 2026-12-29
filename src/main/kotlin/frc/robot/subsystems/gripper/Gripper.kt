@@ -1,33 +1,37 @@
 package frc.robot.subsystems.gripper
 
-import com.ctre.phoenix6.configs.MotorOutputConfigs
-import com.ctre.phoenix6.configs.TalonFXConfiguration
-import com.ctre.phoenix6.signals.InvertedValue
-import com.ctre.phoenix6.signals.NeutralModeValue
-import frc.robot.lib.Gains
-import frc.robot.lib.createCurrentLimits
-import frc.robot.lib.extensions.amps
-import frc.robot.lib.extensions.cm
-import frc.robot.lib.extensions.mm
+import com.ctre.phoenix6.controls.VoltageOut
+import frc.robot.lib.commands.UnnamedCommand
+import frc.robot.lib.commands.invoke
+import frc.robot.lib.createDisableTriggerForCoast
+import frc.robot.lib.extensions.sec
+import frc.robot.lib.extensions.volts
 import frc.robot.lib.logged_output.LoggedMechanism
+import frc.robot.lib.logged_output.output
+import frc.robot.lib.unified_canrange.UnifiedCANRange
+import frc.robot.lib.universal_motor.Motor
+import frc.robot.lib.universal_motor.control
+import org.wpilib.units.measure.Voltage
 
-object Gripper : LoggedMechanism() {
+object Gripper : LoggedMechanism(), GripperStateCommandFactory {
+    private val motor =
+        Motor(port = PORT, canbus = CAN_BUS, config = CONFIG).register()
 
-    const val PORT = 3
-    val SIM_GAINS = Gains(kP = 2.3, kD = 4.56)
-    val REAL_GAINS = Gains(kP = 2.3, kD = 4.56)
-    const val GEAR_RATIO = 0.62
-    val DIAMETER = 35.mm
-    val TOLERANCE = 2.cm
+    private val canRange =
+        UnifiedCANRange(
+                port = CAN_RANGE_PORT,
+                canbus = CAN_BUS,
+                configuration = CAN_RANGE_CONFIG,
+            )
+            .register()
 
-    val CONFIG =
-        TalonFXConfiguration().apply {
-            MotorOutput =
-                MotorOutputConfigs().apply {
-                    NeutralMode = NeutralModeValue.Brake
-                    Inverted = InvertedValue.CounterClockwise_Positive
-                }
-            Slot0 = REAL_GAINS.toSlotConfig()
-            CurrentLimits = createCurrentLimits(25.amps, 5.amps)
-        }
+    private var voltage: Voltage by motor.control(VoltageOut(0.0))
+
+    val hasObject by output { canRange.isInRange }
+
+    override fun setTarget(value: GripperState): UnnamedCommand = this {
+        voltage = value.voltage
+        wait(1.sec)
+        voltage = 0.volts
+    }.whenCanceled { voltage = 0.volts }
 }
