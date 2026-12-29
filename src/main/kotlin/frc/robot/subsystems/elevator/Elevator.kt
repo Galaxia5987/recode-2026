@@ -4,6 +4,7 @@ import com.ctre.phoenix6.controls.PositionVoltage
 import frc.robot.lib.commands.UnnamedCommand
 import frc.robot.lib.commands.invoke
 import frc.robot.lib.commands.waitUntil
+import frc.robot.lib.createDisableTriggerForCoast
 import frc.robot.lib.extensions.meters
 import frc.robot.lib.extensions.toAngle
 import frc.robot.lib.logged_output.LoggedMechanism
@@ -19,6 +20,7 @@ object Elevator : LoggedMechanism(), LevelCommandFactory {
         Motor(
                 port = MAIN_PORT,
                 type = MotorType.LINEAR,
+                canbus = CAN_BUS,
                 config = CONFIG,
                 simGains = SIM_GAINS,
                 gearRatio = GEAR_RATIO,
@@ -29,6 +31,7 @@ object Elevator : LoggedMechanism(), LevelCommandFactory {
     init {
         motor.reset()
         addFollower(motor, AUX_PORT).reset()
+        createDisableTriggerForCoast(motor)
     }
 
     private var position: Angle by motor.control(PositionVoltage(0.0))
