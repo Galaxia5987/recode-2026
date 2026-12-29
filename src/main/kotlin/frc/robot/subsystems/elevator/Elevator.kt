@@ -1,6 +1,7 @@
 package frc.robot.subsystems.elevator
 
 import com.ctre.phoenix6.controls.PositionVoltage
+import frc.robot.lib.commands.UnnamedCommand
 import frc.robot.lib.commands.invoke
 import frc.robot.lib.commands.waitUntil
 import frc.robot.lib.extensions.meters
@@ -10,14 +11,13 @@ import frc.robot.lib.logged_output.output
 import frc.robot.lib.universal_motor.Motor
 import frc.robot.lib.universal_motor.MotorType
 import frc.robot.lib.universal_motor.control
-import org.wpilib.command3.Command
 import org.wpilib.units.measure.Angle
 import org.wpilib.units.measure.Distance
 
-object Elevator : LoggedMechanism() {
+object Elevator : LoggedMechanism(), LevelCommandFactory {
     private val motor =
         Motor(
-                port = PORT,
+                port = MAIN_PORT,
                 type = MotorType.LINEAR,
                 config = CONFIG,
                 simGains = SIM_GAINS,
@@ -25,6 +25,11 @@ object Elevator : LoggedMechanism() {
                 linearSystemWheelDiameter = DIAMETER,
             )
             .register()
+
+    init {
+        motor.reset()
+        addFollower(motor, AUX_PORT).reset()
+    }
 
     private var position: Angle by motor.control(PositionVoltage(0.0))
 
@@ -35,12 +40,10 @@ object Elevator : LoggedMechanism() {
         motor.inputs.distance.isNear(setpoint, TOLERANCE)
     }
 
-    fun setLevel(level: Level): Command =
-        this {
-                setpoint = level.heightMeters
-                position = level.heightMeters.toAngle(DIAMETER, GEAR_RATIO)
+    override fun setTarget(value: Level): UnnamedCommand = this {
+        setpoint = value.height
+        position = value.height.toAngle(DIAMETER, GEAR_RATIO)
 
-                atSetpoint.waitUntil()
-            }
-            .withMechanismName("setLevel")
+        atSetpoint.waitUntil()
+    }
 }
