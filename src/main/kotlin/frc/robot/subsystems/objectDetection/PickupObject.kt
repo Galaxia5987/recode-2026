@@ -64,7 +64,7 @@ private fun jiggleUntilHasCube(): Command =
                     }
                     .whenCanceled { drive.stop() }
                     .named("${ObjectDetection.logPath}/PickupObject/Jiggle"),
-                command { wait(0.5.sec) }.named("Timeout"),
+                command { wait(0.3.sec) }.named("Timeout"),
             )
         }
         .named("jiggleUntilHasCube")

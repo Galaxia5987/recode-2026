@@ -36,8 +36,8 @@ import org.wpilib.units.measure.LinearVelocity
 private val kConstraints =
     APConstraints(
         velocity = TunerConstants.kSpeedAt12Volts[mps],
-        acceleration = 5.5,
-        jerk = 300.0,
+        acceleration = 10.0,
+        jerk = 500.0,
     )
 
 // TODO: Measure robotRadius (center to bumper corner).
@@ -55,7 +55,7 @@ private val kProfile =
 private val autopilot = Autopilot(kProfile, kField)
 
 private val anglePIDController =
-    TuneablePIDController("alignAnglePIDController", 8.0, 0.0, 0.5)
+    TuneablePIDController("alignAnglePIDController", 5.0, 0.0, 0.0)
 
 private fun Autopilot.APResult.toChassisVelocities(
     omegaResult: AngularVelocity

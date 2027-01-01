@@ -56,7 +56,7 @@ object RobotContainer {
 
     private fun configureButtonBindings() {
         driverController.create().onTrue(DriveCommands.resetGyro())
-        driverController.R1().whileTrue(pickupObject())
+        driverController.R1().onTrue(pickupObject())
         driverController.cross().whileTrue(Elevator.close())
         driverController.circle().whileTrue(Elevator.mid())
         driverController.triangle().whileTrue(Elevator.high())
